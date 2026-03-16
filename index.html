@@ -358,6 +358,27 @@
     letter-spacing: 0.5px;
   }
 
+  .btn-fullscreen {
+    width: 36px; height: 36px;
+    border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.18);
+    background: rgba(255,255,255,0.08);
+    color: rgba(255,255,255,0.8);
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px;
+    flex-shrink: 0;
+    transition: all 0.2s;
+    backdrop-filter: blur(4px);
+  }
+  .btn-fullscreen:hover {
+    background: rgba(255,255,255,0.18);
+    color: white;
+    transform: scale(1.08);
+    border-color: rgba(255,255,255,0.35);
+  }
+  .btn-fullscreen:active { transform: scale(0.95); }
+
   /* ─── MAIN GAME AREA ─── */
   .game-area {
     flex: 1;
@@ -1089,6 +1110,7 @@
       </div>
     </div>
     <div class="hud-season" id="seasonBadge">🌤 İlkbahar Dönemi</div>
+    <button class="btn-fullscreen" id="btnFullscreen" onclick="toggleFullscreen()" title="Tam Ekran">⛶</button>
   </div>
 
   <div class="game-area">
@@ -1882,6 +1904,36 @@ function showToast(msg){
   t.classList.add('show');
   setTimeout(()=>t.classList.remove('show'), 2500);
 }
+
+// ═══════════════════════════════════════════════
+//  FULLSCREEN TOGGLE
+// ═══════════════════════════════════════════════
+function toggleFullscreen(){
+  const btn = document.getElementById('btnFullscreen');
+  if(!document.fullscreenElement){
+    document.documentElement.requestFullscreen().then(()=>{
+      btn.textContent = '⊡';
+      btn.title = 'Küçült';
+    }).catch(()=>{});
+  } else {
+    document.exitFullscreen().then(()=>{
+      btn.textContent = '⛶';
+      btn.title = 'Tam Ekran';
+    }).catch(()=>{});
+  }
+}
+
+document.addEventListener('fullscreenchange', ()=>{
+  const btn = document.getElementById('btnFullscreen');
+  if(!btn) return;
+  if(document.fullscreenElement){
+    btn.textContent = '⊡';
+    btn.title = 'Küçült';
+  } else {
+    btn.textContent = '⛶';
+    btn.title = 'Tam Ekran';
+  }
+});
 
 // ═══════════════════════════════════════════════
 //  INIT
