@@ -1,1634 +1,2582 @@
 <!DOCTYPE html>
 <html lang="tr">
+
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Tarla Yöneticisi — AI Destekli Tarım Simülasyonu</title>
-<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
-<style>
-  :root {
-    --soil: #2d1b0e;
-    --bark: #5c3d1e;
-    --moss: #1a3a1a;
-    --leaf: #2d6a2d;
-    --sprout: #4caf50;
-    --grass: #7bc47f;
-    --sky: #e8f4e8;
-    --sun: #f5c842;
-    --warn: #ff8c00;
-    --danger: #e63946;
-    --ai: #00b4d8;
-    --ai-glow: #90e0ef;
-    --cream: #fef9ef;
-    --parchment: #f5e6cc;
-    --text-dark: #1a1a1a;
-    --text-mid: #4a4a4a;
-    --card-bg: rgba(255,255,255,0.92);
-    --radius: 18px;
-  }
-
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-
-  body {
-    font-family: 'DM Sans', sans-serif;
-    background: var(--moss);
-    min-height: 100vh;
-    overflow-x: hidden;
-    position: relative;
-  }
-
-  /* ─── BACKGROUND SCENE ─── */
-  .bg-scene {
-    position: fixed;
-    inset: 0;
-    z-index: 0;
-    background: linear-gradient(180deg,
-      #c8e6c9 0%,
-      #a5d6a7 30%,
-      #388e3c 60%,
-      #2d1b0e 100%);
-  }
-
-  .bg-sun {
-    position: absolute;
-    top: 40px; right: 80px;
-    width: 90px; height: 90px;
-    background: radial-gradient(circle, #fff176, #f5c842 40%, rgba(245,200,66,0) 70%);
-    border-radius: 50%;
-    animation: sunPulse 4s ease-in-out infinite;
-  }
-
-  @keyframes sunPulse {
-    0%,100% { transform: scale(1); opacity: 1; }
-    50% { transform: scale(1.08); opacity: 0.9; }
-  }
-
-  .bg-cloud {
-    position: absolute;
-    background: rgba(255,255,255,0.6);
-    border-radius: 50px;
-    animation: cloudDrift linear infinite;
-  }
-  .bg-cloud::before, .bg-cloud::after {
-    content:''; position:absolute;
-    background: rgba(255,255,255,0.6);
-    border-radius: 50%;
-  }
-  .cloud1 { width:120px;height:40px; top:60px; left:-140px; animation-duration:40s; }
-  .cloud1::before { width:60px;height:60px; top:-30px;left:15px; }
-  .cloud1::after { width:45px;height:45px; top:-22px;left:55px; }
-  .cloud2 { width:90px;height:30px; top:100px; left:-110px; animation-duration:55s; animation-delay:-20s; }
-  .cloud2::before { width:45px;height:45px; top:-22px;left:10px; }
-  .cloud2::after { width:35px;height:35px; top:-15px;left:40px; }
-
-  @keyframes cloudDrift {
-    from { transform: translateX(-200px); }
-    to { transform: translateX(110vw); }
-  }
-
-  /* crop rows */
-  .crop-row {
-    position: absolute;
-    bottom: 0; left: 0; right: 0;
-    height: 220px;
-    display: flex;
-    align-items: flex-end;
-    gap: 0;
-    overflow: hidden;
-  }
-  .crop-plant {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-end;
-    padding-bottom: 2px;
-  }
-  .crop-stalk {
-    width: 3px;
-    background: linear-gradient(to top, #2d6a2d, #66bb6a);
-    border-radius: 2px;
-    animation: sway 3s ease-in-out infinite;
-    transform-origin: bottom center;
-  }
-  .crop-head {
-    font-size: 18px;
-    animation: sway 3s ease-in-out infinite;
-    transform-origin: bottom center;
-    margin-bottom: -2px;
-  }
-  @keyframes sway {
-    0%,100% { transform: rotate(-3deg); }
-    50% { transform: rotate(3deg); }
-  }
-
-  /* ─── LAYOUT ─── */
-  #app {
-    position: relative;
-    z-index: 10;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-  }
-
-  /* ─── SCREENS ─── */
-  .screen { display: none; flex-direction: column; min-height: 100vh; }
-  .screen.active { display: flex; }
-
-  /* ─── INTRO SCREEN ─── */
-  #intro {
-    align-items: center;
-    justify-content: flex-start;
-    padding: 16px 20px 20px;
-    text-align: center;
-    min-height: 100vh;
-    overflow-y: auto;
-  }
-
-  .intro-badge {
-    background: var(--ai);
-    color: white;
-    font-family: 'Syne', sans-serif;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 2px;
-    text-transform: uppercase;
-    padding: 6px 16px;
-    border-radius: 30px;
-    margin-bottom: 10px;
-    display: inline-block;
-    box-shadow: 0 0 20px rgba(0,180,216,0.5);
-    animation: glowBadge 2s ease-in-out infinite;
-  }
-  @keyframes glowBadge {
-    0%,100%{ box-shadow:0 0 20px rgba(0,180,216,0.5); }
-    50%{ box-shadow:0 0 35px rgba(0,180,216,0.9); }
-  }
-
-  .intro-title {
-    font-family: 'Syne', sans-serif;
-    font-size: clamp(24px,5vw,44px);
-    font-weight: 800;
-    color: var(--soil);
-    line-height: 1;
-    text-shadow: 2px 4px 0 rgba(0,0,0,0.12);
-    margin-bottom: 4px;
-  }
-  .intro-title span { color: var(--leaf); }
-
-  .intro-subtitle {
-    font-family: 'Syne', sans-serif;
-    font-size: clamp(13px,2.5vw,17px);
-    font-weight: 600;
-    color: var(--bark);
-    margin-bottom: 12px;
-  }
-
-  .intro-card {
-    background: var(--card-bg);
-    border-radius: var(--radius);
-    padding: 14px 20px;
-    max-width: 560px;
-    width: 100%;
-    box-shadow: 0 20px 60px rgba(0,0,0,0.18), 0 2px 0 rgba(255,255,255,0.8) inset;
-    margin-bottom: 12px;
-    text-align: left;
-  }
-
-  .intro-card h3 {
-    font-family: 'Syne', sans-serif;
-    font-size: 15px;
-    font-weight: 700;
-    color: var(--leaf);
-    margin-bottom: 10px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .rule-list { list-style: none; display: flex; flex-direction: column; gap: 5px; }
-  .rule-list li {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    font-size: 13px;
-    color: var(--text-mid);
-    line-height: 1.4;
-  }
-  .rule-icon {
-    width: 28px;height:28px;
-    border-radius: 8px;
-    display:flex;align-items:center;justify-content:center;
-    font-size: 14px;
-    flex-shrink: 0;
-  }
-  .ri-green { background: #e8f5e9; }
-  .ri-blue  { background: #e1f5fe; }
-  .ri-warn  { background: #fff8e1; }
-  .ri-red   { background: #fce4ec; }
-
-  .stat-preview {
-    display: flex;
-    gap: 10px;
-    max-width: 560px;
-    width: 100%;
-    margin-bottom: 14px;
-  }
-  .stat-pre-card {
-    flex: 1;
-    background: var(--card-bg);
-    border-radius: 14px;
-    padding: 10px 8px;
-    text-align: center;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.1);
-  }
-  .stat-pre-icon { font-size: 20px; margin-bottom: 2px; }
-  .stat-pre-label { font-size: 10px; color: var(--text-mid); font-weight: 500; }
-  .stat-pre-val {
-    font-family: 'Syne', sans-serif;
-    font-size: 17px;
-    font-weight: 800;
-    color: var(--leaf);
-    margin-top: 2px;
-  }
-
-  .btn-start {
-    background: linear-gradient(135deg, var(--leaf), #1b5e20);
-    color: white;
-    font-family: 'Syne', sans-serif;
-    font-size: 16px;
-    font-weight: 700;
-    border: none;
-    padding: 14px 44px;
-    border-radius: 50px;
-    cursor: pointer;
-    letter-spacing: 1px;
-    box-shadow: 0 8px 30px rgba(46,106,46,0.5), 0 -3px 0 rgba(0,0,0,0.2) inset;
-    transition: all 0.2s;
-    position: relative;
-    overflow: hidden;
-  }
-  .btn-start::after {
-    content: '';
-    position: absolute;
-    top: 0; left: -100%;
-    width: 60%; height: 100%;
-    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
-    animation: shimmer 2.5s infinite;
-  }
-  @keyframes shimmer { to { left: 200%; } }
-  .btn-start:hover { transform: translateY(-2px); box-shadow: 0 12px 40px rgba(46,106,46,0.6); }
-  .btn-start:active { transform: translateY(1px); }
-
-  /* ─── GAME SCREEN ─── */
-  #game { padding: 0; }
-
-  /* Top HUD */
-  .hud {
-    background: rgba(20,40,20,0.9);
-    backdrop-filter: blur(12px);
-    padding: 14px 24px;
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    flex-wrap: wrap;
-    border-bottom: 2px solid rgba(76,175,80,0.3);
-    position: sticky; top: 0; z-index: 100;
-  }
-
-  .hud-logo {
-    font-family: 'Syne', sans-serif;
-    font-size: 14px;
-    font-weight: 800;
-    color: var(--grass);
-    letter-spacing: 1px;
-    flex: 1;
-    min-width: 120px;
-  }
-  .hud-logo span { color: var(--ai); }
-
-  .hud-stats {
-    display: flex;
-    gap: 12px;
-    flex-wrap: wrap;
-    justify-content: center;
-  }
-
-  .hud-stat {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    background: rgba(255,255,255,0.08);
-    border: 1px solid rgba(255,255,255,0.12);
-    border-radius: 30px;
-    padding: 6px 14px;
-    font-size: 13px;
-    font-weight: 500;
-    color: #e0e0e0;
-  }
-  .hud-stat .stat-icon { font-size: 16px; }
-  .hud-stat .stat-val {
-    font-family: 'Syne', sans-serif;
-    font-weight: 700;
-    color: white;
-  }
-
-  .health-bar-wrap {
-    width: 70px;
-    height: 8px;
-    background: rgba(255,255,255,0.15);
-    border-radius: 4px;
-    overflow: hidden;
-  }
-  .health-bar {
-    height: 100%;
-    border-radius: 4px;
-    transition: width 0.6s ease, background 0.6s;
-    background: var(--sprout);
-  }
-
-  .hud-season {
-    background: rgba(245,200,66,0.2);
-    border: 1px solid rgba(245,200,66,0.4);
-    border-radius: 30px;
-    padding: 6px 14px;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--sun);
-    letter-spacing: 0.5px;
-  }
-
-  .btn-fullscreen {
-    width: 36px; height: 36px;
-    border-radius: 10px;
-    border: 1px solid rgba(255,255,255,0.18);
-    background: rgba(255,255,255,0.08);
-    color: rgba(255,255,255,0.8);
-    cursor: pointer;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 15px;
-    flex-shrink: 0;
-    transition: all 0.2s;
-    backdrop-filter: blur(4px);
-  }
-  .btn-fullscreen:hover {
-    background: rgba(255,255,255,0.18);
-    color: white;
-    transform: scale(1.08);
-    border-color: rgba(255,255,255,0.35);
-  }
-  .btn-fullscreen:active { transform: scale(0.95); }
-
-  /* ─── MAIN GAME AREA ─── */
-  .game-area {
-    flex: 1;
-    display: grid;
-    grid-template-columns: 280px 1fr;
-    gap: 0;
-    min-height: calc(100vh - 70px);
-  }
-
-  /* LEFT PANEL */
-  .left-panel {
-    background: rgba(10,25,10,0.85);
-    backdrop-filter: blur(10px);
-    border-right: 1px solid rgba(76,175,80,0.2);
-    padding: 20px;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-    overflow-y: auto;
-  }
-
-  .panel-title {
-    font-family: 'Syne', sans-serif;
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 2px;
-    text-transform: uppercase;
-    color: rgba(124,196,127,0.6);
-    margin-bottom: 4px;
-  }
-
-  /* Field Map */
-  .field-map-card {
-    background: rgba(255,255,255,0.06);
-    border: 1px solid rgba(76,175,80,0.25);
-    border-radius: 14px;
-    padding: 16px;
-  }
-
-  .field-grid {
-    display: grid;
-    grid-template-columns: repeat(5,1fr);
-    gap: 4px;
-    margin-top: 10px;
-  }
-  .field-cell {
-    aspect-ratio: 1;
-    border-radius: 6px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 16px;
-    cursor: pointer;
-    transition: all 0.2s;
-    position: relative;
-    background: rgba(46,106,46,0.3);
-    border: 1px solid rgba(76,175,80,0.2);
-  }
-  .field-cell:hover { transform: scale(1.1); z-index: 2; }
-  .field-cell.alert { 
-    background: rgba(230,57,70,0.25);
-    border-color: var(--danger);
-    animation: cellPulse 1.5s ease-in-out infinite;
-  }
-  .field-cell.warning {
-    background: rgba(255,140,0,0.25);
-    border-color: var(--warn);
-  }
-  .field-cell.optimal { background: rgba(76,175,80,0.3); border-color: var(--sprout); }
-
-  @keyframes cellPulse {
-    0%,100%{ box-shadow: 0 0 0 0 rgba(230,57,70,0.4); }
-    50%{ box-shadow: 0 0 0 6px rgba(230,57,70,0); }
-  }
-
-  /* Sensor Data */
-  .sensor-card {
-    background: rgba(0,180,216,0.08);
-    border: 1px solid rgba(0,180,216,0.25);
-    border-radius: 14px;
-    padding: 16px;
-  }
-
-  .sensor-item {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 8px 0;
-    border-bottom: 1px solid rgba(255,255,255,0.06);
-  }
-  .sensor-item:last-child { border-bottom: none; }
-
-  .sensor-icon-wrap {
-    width: 32px; height: 32px;
-    border-radius: 8px;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 14px;
-  }
-  .sensor-label { font-size: 11px; color: rgba(200,200,200,0.7); }
-  .sensor-value {
-    font-family: 'Syne', sans-serif;
-    font-size: 15px;
-    font-weight: 700;
-    color: white;
-  }
-  .sensor-bar-wrap {
-    flex: 1;
-    height: 5px;
-    background: rgba(255,255,255,0.1);
-    border-radius: 3px;
-    overflow: hidden;
-  }
-  .sensor-bar { height:100%; border-radius:3px; transition: width 0.8s ease; }
-
-  /* Score History */
-  .history-card {
-    background: rgba(255,255,255,0.04);
-    border: 1px solid rgba(255,255,255,0.08);
-    border-radius: 14px;
-    padding: 14px;
-    flex: 1;
-    overflow-y: auto;
-    max-height: 220px;
-  }
-
-  .history-item {
-    display: flex;
-    align-items: flex-start;
-    gap: 8px;
-    padding: 6px 0;
-    border-bottom: 1px solid rgba(255,255,255,0.05);
-    font-size: 11px;
-    color: rgba(200,200,200,0.8);
-    line-height: 1.4;
-    animation: fadeIn 0.3s ease;
-  }
-  .history-item:last-child { border-bottom: none; }
-  .history-dot {
-    width: 8px; height: 8px;
-    border-radius: 50%;
-    margin-top: 3px;
-    flex-shrink: 0;
-  }
-  @keyframes fadeIn { from{opacity:0;transform:translateY(-6px)} to{opacity:1;transform:none} }
-
-  /* ─── RIGHT / CENTER ─── */
-  .center-panel {
-    padding: 28px;
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-    overflow-y: auto;
-  }
-
-  /* Scenario Card */
-  .scenario-card {
-    background: var(--card-bg);
-    border-radius: var(--radius);
-    overflow: hidden;
-    box-shadow: 0 24px 60px rgba(0,0,0,0.25);
-    animation: slideUp 0.4s cubic-bezier(0.34,1.56,0.64,1);
-  }
-  @keyframes slideUp {
-    from { opacity:0; transform:translateY(30px) scale(0.97); }
-    to { opacity:1; transform:none; }
-  }
-
-  .scenario-header {
-    padding: 20px 24px 16px;
-    position: relative;
-    display: flex;
-    align-items: flex-start;
-    gap: 14px;
-  }
-  .scenario-icon-big {
-    width: 56px; height: 56px;
-    border-radius: 14px;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 28px;
-    flex-shrink: 0;
-  }
-  .scenario-meta { flex: 1; }
-  .scenario-type-badge {
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 1.5px;
-    text-transform: uppercase;
-    padding: 3px 10px;
-    border-radius: 20px;
-    display: inline-block;
-    margin-bottom: 6px;
-  }
-  .badge-critical { background: #fce4ec; color: #c62828; }
-  .badge-warning  { background: #fff8e1; color: #e65100; }
-  .badge-info     { background: #e3f2fd; color: #1565c0; }
-  .badge-success  { background: #e8f5e9; color: #2e7d32; }
-
-  .scenario-title {
-    font-family: 'Syne', sans-serif;
-    font-size: 20px;
-    font-weight: 800;
-    color: var(--text-dark);
-    line-height: 1.2;
-  }
-
-  .scenario-progress {
-    background: rgba(255,255,255,0.5);
-    height: 4px;
-    border-radius: 0;
-  }
-  .scenario-progress-fill {
-    height: 100%;
-    background: linear-gradient(90deg, var(--leaf), var(--ai));
-    border-radius: 0;
-    transition: width 0.5s ease;
-  }
-
-  /* AI Message */
-  .ai-message-wrap {
-    padding: 0 24px 20px;
-  }
-
-  .ai-bubble {
-    background: linear-gradient(135deg, #e3f2fd, #e8eaf6);
-    border-left: 4px solid var(--ai);
-    border-radius: 0 12px 12px 12px;
-    padding: 16px 18px;
-    position: relative;
-  }
-  .ai-bubble::before {
-    content: '';
-    position: absolute;
-    top: 0; left: -4px;
-    width: 0; height: 0;
-    border-top: 10px solid var(--ai);
-    border-left: 10px solid transparent;
-  }
-
-  .ai-sender {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 10px;
-  }
-  .ai-avatar {
-    width: 26px; height: 26px;
-    background: linear-gradient(135deg, var(--ai), #0077b6);
-    border-radius: 50%;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 12px;
-    color: white;
-    box-shadow: 0 0 10px rgba(0,180,216,0.5);
-  }
-  .ai-name {
-    font-family: 'Syne', sans-serif;
-    font-size: 12px;
-    font-weight: 700;
-    color: #1565c0;
-    letter-spacing: 0.5px;
-  }
-  .ai-timestamp {
-    font-size: 10px;
-    color: #90a4ae;
-    margin-left: auto;
-  }
-
-  .ai-text {
-    font-size: 14px;
-    color: var(--text-mid);
-    line-height: 1.6;
-  }
-  .ai-text strong { color: var(--text-dark); }
-
-  /* Sensor Alert Strip */
-  .sensor-alert-strip {
-    display: flex;
-    gap: 10px;
-    padding: 0 24px 16px;
-    flex-wrap: wrap;
-  }
-  .sensor-chip {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 12px;
-    border-radius: 30px;
-    font-size: 12px;
-    font-weight: 600;
-  }
-  .chip-red   { background: #fce4ec; color: #c62828; border: 1px solid #f48fb1; }
-  .chip-orange{ background: #fff3e0; color: #e65100; border: 1px solid #ffcc80; }
-  .chip-blue  { background: #e3f2fd; color: #1565c0; border: 1px solid #90caf9; }
-  .chip-green { background: #e8f5e9; color: #2e7d32; border: 1px solid #a5d6a7; }
-  .chip-pulse { animation: chipPulse 1.5s ease-in-out infinite; }
-  @keyframes chipPulse {
-    0%,100%{ transform:scale(1); }
-    50%{ transform:scale(1.04); }
-  }
-
-  /* Options */
-  .options-section { padding: 0 24px 24px; }
-  .options-title {
-    font-family: 'Syne', sans-serif;
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 1.5px;
-    text-transform: uppercase;
-    color: #90a4ae;
-    margin-bottom: 14px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .options-title::after {
-    content: '';
-    flex: 1;
-    height: 1px;
-    background: rgba(0,0,0,0.08);
-  }
-
-  .options-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-  }
-
-  .option-btn {
-    background: white;
-    border: 2px solid #e0e0e0;
-    border-radius: 12px;
-    padding: 14px 16px;
-    cursor: pointer;
-    text-align: left;
-    transition: all 0.2s;
-    position: relative;
-    overflow: hidden;
-  }
-  .option-btn:hover {
-    border-color: var(--leaf);
-    box-shadow: 0 6px 20px rgba(46,106,46,0.15);
-    transform: translateY(-2px);
-  }
-  .option-btn:active { transform: translateY(0); }
-
-  .option-btn::before {
-    content: attr(data-letter);
-    position: absolute;
-    top: 8px; right: 10px;
-    font-family: 'Syne', sans-serif;
-    font-size: 11px;
-    font-weight: 800;
-    color: rgba(0,0,0,0.12);
-    letter-spacing: 1px;
-  }
-
-  .option-emoji { font-size: 22px; margin-bottom: 6px; display: block; }
-  .option-label {
-    font-family: 'Syne', sans-serif;
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--text-dark);
-    margin-bottom: 3px;
-    line-height: 1.3;
-  }
-  .option-desc {
-    font-size: 11px;
-    color: #78909c;
-    line-height: 1.4;
-  }
-
-  /* ─── RESULT OVERLAY ─── */
-  .result-overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 200;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(0,0,0,0.6);
-    backdrop-filter: blur(8px);
-    padding: 20px;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.3s;
-  }
-  .result-overlay.show {
-    opacity: 1;
-    pointer-events: all;
-  }
-
-  .result-card {
-    background: white;
-    border-radius: 24px;
-    padding: 36px;
-    max-width: 480px;
-    width: 100%;
-    box-shadow: 0 40px 100px rgba(0,0,0,0.4);
-    text-align: center;
-    transform: scale(0.8);
-    transition: transform 0.4s cubic-bezier(0.34,1.56,0.64,1);
-  }
-  .result-overlay.show .result-card { transform: scale(1); }
-
-  .result-icon-big {
-    font-size: 72px;
-    display: block;
-    margin-bottom: 12px;
-    animation: resultBounce 0.6s cubic-bezier(0.34,1.56,0.64,1) 0.2s both;
-  }
-  @keyframes resultBounce {
-    from{transform:scale(0) rotate(-20deg)} to{transform:scale(1) rotate(0)}
-  }
-
-  .result-verdict {
-    font-family: 'Syne', sans-serif;
-    font-size: 28px;
-    font-weight: 800;
-    margin-bottom: 8px;
-  }
-  .verdict-correct { color: #2e7d32; }
-  .verdict-wrong   { color: #c62828; }
-  .verdict-partial { color: #e65100; }
-
-  .result-explanation {
-    font-size: 15px;
-    color: var(--text-mid);
-    line-height: 1.6;
-    margin-bottom: 20px;
-  }
-
-  .result-effect {
-    background: #f5f5f5;
-    border-radius: 12px;
-    padding: 14px;
-    margin-bottom: 20px;
-    display: flex;
-    gap: 10px;
-    flex-wrap: wrap;
-    justify-content: center;
-  }
-  .effect-chip {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    padding: 5px 12px;
-    border-radius: 20px;
-    font-size: 13px;
-    font-weight: 600;
-  }
-  .effect-positive { background: #e8f5e9; color: #2e7d32; }
-  .effect-negative { background: #fce4ec; color: #c62828; }
-  .effect-neutral  { background: #e3f2fd; color: #1565c0; }
-
-  .result-lesson {
-    background: linear-gradient(135deg, #e3f2fd, #e8f0fe);
-    border-radius: 12px;
-    padding: 14px;
-    margin-bottom: 24px;
-    text-align: left;
-  }
-  .lesson-title {
-    font-family: 'Syne', sans-serif;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 1.5px;
-    text-transform: uppercase;
-    color: #1565c0;
-    margin-bottom: 6px;
-  }
-  .lesson-text {
-    font-size: 13px;
-    color: #37474f;
-    line-height: 1.5;
-  }
-
-  .btn-next {
-    background: linear-gradient(135deg, var(--leaf), #1b5e20);
-    color: white;
-    font-family: 'Syne', sans-serif;
-    font-size: 16px;
-    font-weight: 700;
-    border: none;
-    padding: 14px 36px;
-    border-radius: 50px;
-    cursor: pointer;
-    box-shadow: 0 6px 20px rgba(46,106,46,0.4);
-    transition: all 0.2s;
-    letter-spacing: 0.5px;
-  }
-  .btn-next:hover { transform: translateY(-2px); box-shadow: 0 10px 30px rgba(46,106,46,0.5); }
-
-  /* ─── END SCREEN ─── */
-  #endscreen {
-    align-items: center;
-    justify-content: center;
-    padding: 40px 20px;
-    text-align: center;
-  }
-
-  .end-card {
-    background: var(--card-bg);
-    border-radius: 28px;
-    padding: 40px 36px;
-    max-width: 520px;
-    width: 100%;
-    box-shadow: 0 30px 80px rgba(0,0,0,0.25);
-  }
-
-  .end-trophy { font-size: 80px; margin-bottom: 16px; animation: trophy 1s cubic-bezier(0.34,1.56,0.64,1) both; }
-  @keyframes trophy {
-    from{transform:scale(0)rotate(-30deg)} to{transform:scale(1)rotate(0)}
-  }
-
-  .end-title {
-    font-family: 'Syne', sans-serif;
-    font-size: 32px;
-    font-weight: 800;
-    color: var(--text-dark);
-    margin-bottom: 6px;
-  }
-
-  .end-subtitle {
-    font-size: 15px;
-    color: var(--text-mid);
-    margin-bottom: 28px;
-  }
-
-  .end-score-big {
-    font-family: 'Syne', sans-serif;
-    font-size: 72px;
-    font-weight: 800;
-    color: var(--leaf);
-    line-height: 1;
-    margin-bottom: 4px;
-  }
-  .end-score-label { font-size: 14px; color: #90a4ae; margin-bottom: 28px; }
-
-  .end-stats-grid {
-    display: grid;
-    grid-template-columns: repeat(3,1fr);
-    gap: 12px;
-    margin-bottom: 28px;
-  }
-  .end-stat-box {
-    background: #f5f5f5;
-    border-radius: 14px;
-    padding: 16px 10px;
-    text-align: center;
-  }
-  .end-stat-icon { font-size: 24px; margin-bottom: 4px; }
-  .end-stat-val {
-    font-family: 'Syne', sans-serif;
-    font-size: 22px;
-    font-weight: 800;
-    color: var(--text-dark);
-  }
-  .end-stat-lbl { font-size: 11px; color: #90a4ae; }
-
-  .grade-band {
-    border-radius: 14px;
-    padding: 14px 20px;
-    margin-bottom: 24px;
-    font-family: 'Syne', sans-serif;
-    font-size: 15px;
-    font-weight: 700;
-  }
-  .grade-a { background: #e8f5e9; color: #2e7d32; }
-  .grade-b { background: #e3f2fd; color: #1565c0; }
-  .grade-c { background: #fff8e1; color: #e65100; }
-  .grade-d { background: #fce4ec; color: #c62828; }
-
-  .btn-restart {
-    background: linear-gradient(135deg, var(--leaf), #1b5e20);
-    color: white;
-    font-family: 'Syne', sans-serif;
-    font-size: 16px;
-    font-weight: 700;
-    border: none;
-    padding: 16px 40px;
-    border-radius: 50px;
-    cursor: pointer;
-    box-shadow: 0 6px 20px rgba(46,106,46,0.4);
-    transition: all 0.2s;
-  }
-  .btn-restart:hover { transform: translateY(-2px); }
-
-  /* ─── TOAST ─── */
-  .toast {
-    position: fixed;
-    bottom: 30px; left: 50%;
-    transform: translateX(-50%) translateY(80px);
-    background: rgba(20,40,20,0.95);
-    color: white;
-    padding: 12px 24px;
-    border-radius: 50px;
-    font-size: 14px;
-    font-weight: 500;
-    z-index: 300;
-    transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1);
-    white-space: nowrap;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.3);
-  }
-  .toast.show { transform: translateX(-50%) translateY(0); }
-
-  /* Responsive */
-  @media(max-width:700px){
-    .game-area { grid-template-columns: 1fr; }
-    .left-panel { display:none; }
-    .options-grid { grid-template-columns: 1fr; }
-    .hud { gap:8px; }
-    .hud-logo { font-size:12px; }
-  }
-
-  /* Disabled state for buttons while showing result */
-  .option-btn.disabled {
-    pointer-events: none;
-    opacity: 0.5;
-  }
-  .option-btn.selected-correct {
-    border-color: var(--sprout);
-    background: #e8f5e9;
-  }
-  .option-btn.selected-wrong {
-    border-color: var(--danger);
-    background: #fce4ec;
-  }
-  .option-btn.correct-reveal {
-    border-color: var(--sprout);
-    background: #e8f5e9;
-    opacity: 0.9;
-  }
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tarla Yöneticisi — AI Destekli Tarım Simülasyonu</title>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap"
+    rel="stylesheet">
+  <style>
+    :root {
+      --soil: #2d1b0e;
+      --bark: #5c3d1e;
+      --moss: #1a3a1a;
+      --leaf: #2d6a2d;
+      --sprout: #4caf50;
+      --grass: #7bc47f;
+      --sky: #e8f4e8;
+      --sun: #f5c842;
+      --warn: #ff8c00;
+      --danger: #e63946;
+      --ai: #00b4d8;
+      --ai-glow: #90e0ef;
+      --cream: #fef9ef;
+      --parchment: #f5e6cc;
+      --text-dark: #1a1a1a;
+      --text-mid: #4a4a4a;
+      --card-bg: rgba(255, 255, 255, 0.92);
+      --radius: 18px;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--moss);
+      min-height: 100vh;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* ─── BACKGROUND SCENE ─── */
+    .bg-scene {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      background: linear-gradient(180deg,
+          #c8e6c9 0%,
+          #a5d6a7 30%,
+          #388e3c 60%,
+          #2d1b0e 100%);
+    }
+
+    .bg-sun {
+      position: absolute;
+      top: 40px;
+      right: 80px;
+      width: 90px;
+      height: 90px;
+      background: radial-gradient(circle, #fff176, #f5c842 40%, rgba(245, 200, 66, 0) 70%);
+      border-radius: 50%;
+      animation: sunPulse 4s ease-in-out infinite;
+    }
+
+    @keyframes sunPulse {
+
+      0%,
+      100% {
+        transform: scale(1);
+        opacity: 1;
+      }
+
+      50% {
+        transform: scale(1.08);
+        opacity: 0.9;
+      }
+    }
+
+    .bg-cloud {
+      position: absolute;
+      background: rgba(255, 255, 255, 0.6);
+      border-radius: 50px;
+      animation: cloudDrift linear infinite;
+    }
+
+    .bg-cloud::before,
+    .bg-cloud::after {
+      content: '';
+      position: absolute;
+      background: rgba(255, 255, 255, 0.6);
+      border-radius: 50%;
+    }
+
+    .cloud1 {
+      width: 120px;
+      height: 40px;
+      top: 60px;
+      left: -140px;
+      animation-duration: 40s;
+    }
+
+    .cloud1::before {
+      width: 60px;
+      height: 60px;
+      top: -30px;
+      left: 15px;
+    }
+
+    .cloud1::after {
+      width: 45px;
+      height: 45px;
+      top: -22px;
+      left: 55px;
+    }
+
+    .cloud2 {
+      width: 90px;
+      height: 30px;
+      top: 100px;
+      left: -110px;
+      animation-duration: 55s;
+      animation-delay: -20s;
+    }
+
+    .cloud2::before {
+      width: 45px;
+      height: 45px;
+      top: -22px;
+      left: 10px;
+    }
+
+    .cloud2::after {
+      width: 35px;
+      height: 35px;
+      top: -15px;
+      left: 40px;
+    }
+
+    @keyframes cloudDrift {
+      from {
+        transform: translateX(-200px);
+      }
+
+      to {
+        transform: translateX(110vw);
+      }
+    }
+
+    /* crop rows */
+    .crop-row {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 220px;
+      display: flex;
+      align-items: flex-end;
+      gap: 0;
+      overflow: hidden;
+    }
+
+    .crop-plant {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      padding-bottom: 2px;
+    }
+
+    .crop-stalk {
+      width: 3px;
+      background: linear-gradient(to top, #2d6a2d, #66bb6a);
+      border-radius: 2px;
+      animation: sway 3s ease-in-out infinite;
+      transform-origin: bottom center;
+    }
+
+    .crop-head {
+      font-size: 18px;
+      animation: sway 3s ease-in-out infinite;
+      transform-origin: bottom center;
+      margin-bottom: -2px;
+    }
+
+    @keyframes sway {
+
+      0%,
+      100% {
+        transform: rotate(-3deg);
+      }
+
+      50% {
+        transform: rotate(3deg);
+      }
+    }
+
+    /* ─── LAYOUT ─── */
+    #app {
+      position: relative;
+      z-index: 10;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ─── SCREENS ─── */
+    .screen {
+      display: none;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    .screen.active {
+      display: flex;
+    }
+
+    /* ─── INTRO SCREEN ─── */
+    #intro {
+      align-items: center;
+      justify-content: flex-start;
+      padding: 16px 20px 20px;
+      text-align: center;
+      min-height: 100vh;
+      overflow-y: auto;
+    }
+
+    .intro-badge {
+      background: var(--ai);
+      color: white;
+      font-family: 'Syne', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      padding: 6px 16px;
+      border-radius: 30px;
+      margin-bottom: 10px;
+      display: inline-block;
+      box-shadow: 0 0 20px rgba(0, 180, 216, 0.5);
+      animation: glowBadge 2s ease-in-out infinite;
+    }
+
+    @keyframes glowBadge {
+
+      0%,
+      100% {
+        box-shadow: 0 0 20px rgba(0, 180, 216, 0.5);
+      }
+
+      50% {
+        box-shadow: 0 0 35px rgba(0, 180, 216, 0.9);
+      }
+    }
+
+    .intro-title {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(24px, 5vw, 44px);
+      font-weight: 800;
+      color: var(--soil);
+      line-height: 1;
+      text-shadow: 2px 4px 0 rgba(0, 0, 0, 0.12);
+      margin-bottom: 4px;
+    }
+
+    .intro-title span {
+      color: var(--leaf);
+    }
+
+    .intro-subtitle {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(13px, 2.5vw, 17px);
+      font-weight: 600;
+      color: var(--bark);
+      margin-bottom: 12px;
+    }
+
+    .intro-card {
+      background: var(--card-bg);
+      border-radius: var(--radius);
+      padding: 14px 20px;
+      max-width: 560px;
+      width: 100%;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.18), 0 2px 0 rgba(255, 255, 255, 0.8) inset;
+      margin-bottom: 12px;
+      text-align: left;
+    }
+
+    .intro-card h3 {
+      font-family: 'Syne', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--leaf);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .rule-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .rule-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 13px;
+      color: var(--text-mid);
+      line-height: 1.4;
+    }
+
+    .rule-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+
+    .ri-green {
+      background: #e8f5e9;
+    }
+
+    .ri-blue {
+      background: #e1f5fe;
+    }
+
+    .ri-warn {
+      background: #fff8e1;
+    }
+
+    .ri-red {
+      background: #fce4ec;
+    }
+
+    .stat-preview {
+      display: flex;
+      gap: 10px;
+      max-width: 560px;
+      width: 100%;
+      margin-bottom: 14px;
+    }
+
+    .stat-pre-card {
+      flex: 1;
+      background: var(--card-bg);
+      border-radius: 14px;
+      padding: 10px 8px;
+      text-align: center;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+    }
+
+    .stat-pre-icon {
+      font-size: 20px;
+      margin-bottom: 2px;
+    }
+
+    .stat-pre-label {
+      font-size: 10px;
+      color: var(--text-mid);
+      font-weight: 500;
+    }
+
+    .stat-pre-val {
+      font-family: 'Syne', sans-serif;
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--leaf);
+      margin-top: 2px;
+    }
+
+    .btn-start {
+      background: linear-gradient(135deg, var(--leaf), #1b5e20);
+      color: white;
+      font-family: 'Syne', sans-serif;
+      font-size: 16px;
+      font-weight: 700;
+      border: none;
+      padding: 14px 44px;
+      border-radius: 50px;
+      cursor: pointer;
+      letter-spacing: 1px;
+      box-shadow: 0 8px 30px rgba(46, 106, 46, 0.5), 0 -3px 0 rgba(0, 0, 0, 0.2) inset;
+      transition: all 0.2s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .btn-start::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 60%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+      animation: shimmer 2.5s infinite;
+    }
+
+    @keyframes shimmer {
+      to {
+        left: 200%;
+      }
+    }
+
+    .btn-start:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 40px rgba(46, 106, 46, 0.6);
+    }
+
+    .btn-start:active {
+      transform: translateY(1px);
+    }
+
+    /* ─── GAME SCREEN ─── */
+    #game {
+      padding: 0;
+    }
+
+    /* Top HUD */
+    .hud {
+      background: rgba(20, 40, 20, 0.9);
+      backdrop-filter: blur(12px);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      border-bottom: 2px solid rgba(76, 175, 80, 0.3);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .hud-logo {
+      font-family: 'Syne', sans-serif;
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--grass);
+      letter-spacing: 1px;
+      flex: 1;
+      min-width: 120px;
+    }
+
+    .hud-logo span {
+      color: var(--ai);
+    }
+
+    .hud-stats {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .hud-stat {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 30px;
+      padding: 6px 14px;
+      font-size: 13px;
+      font-weight: 500;
+      color: #e0e0e0;
+    }
+
+    .hud-stat .stat-icon {
+      font-size: 16px;
+    }
+
+    .hud-stat .stat-val {
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      color: white;
+    }
+
+    .health-bar-wrap {
+      width: 70px;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.15);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .health-bar {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.6s ease, background 0.6s;
+      background: var(--sprout);
+    }
+
+    .hud-season {
+      background: rgba(245, 200, 66, 0.2);
+      border: 1px solid rgba(245, 200, 66, 0.4);
+      border-radius: 30px;
+      padding: 6px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--sun);
+      letter-spacing: 0.5px;
+    }
+
+    .btn-fullscreen {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.08);
+      color: rgba(255, 255, 255, 0.8);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      flex-shrink: 0;
+      transition: all 0.2s;
+      backdrop-filter: blur(4px);
+    }
+
+    .btn-fullscreen:hover {
+      background: rgba(255, 255, 255, 0.18);
+      color: white;
+      transform: scale(1.08);
+      border-color: rgba(255, 255, 255, 0.35);
+    }
+
+    .btn-fullscreen:active {
+      transform: scale(0.95);
+    }
+
+    /* ─── MAIN GAME AREA ─── */
+    .game-area {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      gap: 0;
+      min-height: calc(100vh - 70px);
+    }
+
+    /* LEFT PANEL */
+    .left-panel {
+      background: rgba(10, 25, 10, 0.85);
+      backdrop-filter: blur(10px);
+      border-right: 1px solid rgba(76, 175, 80, 0.2);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      overflow-y: auto;
+    }
+
+    .panel-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: rgba(124, 196, 127, 0.6);
+      margin-bottom: 4px;
+    }
+
+    /* Field Map */
+    .field-map-card {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(76, 175, 80, 0.25);
+      border-radius: 14px;
+      padding: 16px;
+    }
+
+    .field-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 4px;
+      margin-top: 10px;
+    }
+
+    .field-cell {
+      aspect-ratio: 1;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+      background: rgba(46, 106, 46, 0.3);
+      border: 1px solid rgba(76, 175, 80, 0.2);
+    }
+
+    .field-cell:hover {
+      transform: scale(1.1);
+      z-index: 2;
+    }
+
+    .field-cell.alert {
+      background: rgba(230, 57, 70, 0.25);
+      border-color: var(--danger);
+      animation: cellPulse 1.5s ease-in-out infinite;
+    }
+
+    .field-cell.warning {
+      background: rgba(255, 140, 0, 0.25);
+      border-color: var(--warn);
+    }
+
+    .field-cell.optimal {
+      background: rgba(76, 175, 80, 0.3);
+      border-color: var(--sprout);
+    }
+
+    @keyframes cellPulse {
+
+      0%,
+      100% {
+        box-shadow: 0 0 0 0 rgba(230, 57, 70, 0.4);
+      }
+
+      50% {
+        box-shadow: 0 0 0 6px rgba(230, 57, 70, 0);
+      }
+    }
+
+    /* Sensor Data */
+    .sensor-card {
+      background: rgba(0, 180, 216, 0.08);
+      border: 1px solid rgba(0, 180, 216, 0.25);
+      border-radius: 14px;
+      padding: 16px;
+    }
+
+    .sensor-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .sensor-item:last-child {
+      border-bottom: none;
+    }
+
+    .sensor-icon-wrap {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+    }
+
+    .sensor-label {
+      font-size: 11px;
+      color: rgba(200, 200, 200, 0.7);
+    }
+
+    .sensor-value {
+      font-family: 'Syne', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      color: white;
+    }
+
+    .sensor-bar-wrap {
+      flex: 1;
+      height: 5px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .sensor-bar {
+      height: 100%;
+      border-radius: 3px;
+      transition: width 0.8s ease;
+    }
+
+    /* Score History */
+    .history-card {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 14px;
+      padding: 14px;
+      flex: 1;
+      overflow-y: auto;
+      max-height: 220px;
+    }
+
+    .history-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 6px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      font-size: 11px;
+      color: rgba(200, 200, 200, 0.8);
+      line-height: 1.4;
+      animation: fadeIn 0.3s ease;
+    }
+
+    .history-item:last-child {
+      border-bottom: none;
+    }
+
+    .history-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-top: 3px;
+      flex-shrink: 0;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(-6px)
+      }
+
+      to {
+        opacity: 1;
+        transform: none
+      }
+    }
+
+    /* ─── RIGHT / CENTER ─── */
+    .center-panel {
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      overflow-y: auto;
+    }
+
+    /* Scenario Card */
+    .scenario-card {
+      background: var(--card-bg);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
+      animation: slideUp 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes slideUp {
+      from {
+        opacity: 0;
+        transform: translateY(30px) scale(0.97);
+      }
+
+      to {
+        opacity: 1;
+        transform: none;
+      }
+    }
+
+    .scenario-header {
+      padding: 20px 24px 16px;
+      position: relative;
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+    }
+
+    .scenario-icon-big {
+      width: 56px;
+      height: 56px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      flex-shrink: 0;
+    }
+
+    .scenario-meta {
+      flex: 1;
+    }
+
+    .scenario-type-badge {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      padding: 3px 10px;
+      border-radius: 20px;
+      display: inline-block;
+      margin-bottom: 6px;
+    }
+
+    .badge-critical {
+      background: #fce4ec;
+      color: #c62828;
+    }
+
+    .badge-warning {
+      background: #fff8e1;
+      color: #e65100;
+    }
+
+    .badge-info {
+      background: #e3f2fd;
+      color: #1565c0;
+    }
+
+    .badge-success {
+      background: #e8f5e9;
+      color: #2e7d32;
+    }
+
+    .scenario-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--text-dark);
+      line-height: 1.2;
+    }
+
+    .scenario-progress {
+      background: rgba(255, 255, 255, 0.5);
+      height: 4px;
+      border-radius: 0;
+    }
+
+    .scenario-progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--leaf), var(--ai));
+      border-radius: 0;
+      transition: width 0.5s ease;
+    }
+
+    /* AI Message */
+    .ai-message-wrap {
+      padding: 0 24px 20px;
+    }
+
+    .ai-bubble {
+      background: linear-gradient(135deg, #e3f2fd, #e8eaf6);
+      border-left: 4px solid var(--ai);
+      border-radius: 0 12px 12px 12px;
+      padding: 16px 18px;
+      position: relative;
+    }
+
+    .ai-bubble::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -4px;
+      width: 0;
+      height: 0;
+      border-top: 10px solid var(--ai);
+      border-left: 10px solid transparent;
+    }
+
+    .ai-sender {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .ai-avatar {
+      width: 26px;
+      height: 26px;
+      background: linear-gradient(135deg, var(--ai), #0077b6);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      color: white;
+      box-shadow: 0 0 10px rgba(0, 180, 216, 0.5);
+    }
+
+    .ai-name {
+      font-family: 'Syne', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      color: #1565c0;
+      letter-spacing: 0.5px;
+    }
+
+    .ai-timestamp {
+      font-size: 10px;
+      color: #90a4ae;
+      margin-left: auto;
+    }
+
+    .ai-text {
+      font-size: 14px;
+      color: var(--text-mid);
+      line-height: 1.6;
+    }
+
+    .ai-text strong {
+      color: var(--text-dark);
+    }
+
+    /* Sensor Alert Strip */
+    .sensor-alert-strip {
+      display: flex;
+      gap: 10px;
+      padding: 0 24px 16px;
+      flex-wrap: wrap;
+    }
+
+    .sensor-chip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 30px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .chip-red {
+      background: #fce4ec;
+      color: #c62828;
+      border: 1px solid #f48fb1;
+    }
+
+    .chip-orange {
+      background: #fff3e0;
+      color: #e65100;
+      border: 1px solid #ffcc80;
+    }
+
+    .chip-blue {
+      background: #e3f2fd;
+      color: #1565c0;
+      border: 1px solid #90caf9;
+    }
+
+    .chip-green {
+      background: #e8f5e9;
+      color: #2e7d32;
+      border: 1px solid #a5d6a7;
+    }
+
+    .chip-pulse {
+      animation: chipPulse 1.5s ease-in-out infinite;
+    }
+
+    @keyframes chipPulse {
+
+      0%,
+      100% {
+        transform: scale(1);
+      }
+
+      50% {
+        transform: scale(1.04);
+      }
+    }
+
+    /* Options */
+    .options-section {
+      padding: 0 24px 24px;
+    }
+
+    .options-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: #90a4ae;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .options-title::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: rgba(0, 0, 0, 0.08);
+    }
+
+    .options-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .option-btn {
+      background: white;
+      border: 2px solid #e0e0e0;
+      border-radius: 12px;
+      padding: 14px 16px;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.2s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .option-btn:hover {
+      border-color: var(--leaf);
+      box-shadow: 0 6px 20px rgba(46, 106, 46, 0.15);
+      transform: translateY(-2px);
+    }
+
+    .option-btn:active {
+      transform: translateY(0);
+    }
+
+    .option-btn::before {
+      content: attr(data-letter);
+      position: absolute;
+      top: 8px;
+      right: 10px;
+      font-family: 'Syne', sans-serif;
+      font-size: 11px;
+      font-weight: 800;
+      color: rgba(0, 0, 0, 0.12);
+      letter-spacing: 1px;
+    }
+
+    .option-emoji {
+      font-size: 22px;
+      margin-bottom: 6px;
+      display: block;
+    }
+
+    .option-label {
+      font-family: 'Syne', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-dark);
+      margin-bottom: 3px;
+      line-height: 1.3;
+    }
+
+    .option-desc {
+      font-size: 11px;
+      color: #78909c;
+      line-height: 1.4;
+    }
+
+    /* ─── RESULT OVERLAY ─── */
+    .result-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(8px);
+      padding: 20px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s;
+    }
+
+    .result-overlay.show {
+      opacity: 1;
+      pointer-events: all;
+    }
+
+    .result-card {
+      background: white;
+      border-radius: 24px;
+      padding: 36px;
+      max-width: 480px;
+      width: 100%;
+      box-shadow: 0 40px 100px rgba(0, 0, 0, 0.4);
+      text-align: center;
+      transform: scale(0.8);
+      transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .result-overlay.show .result-card {
+      transform: scale(1);
+    }
+
+    .result-icon-big {
+      font-size: 72px;
+      display: block;
+      margin-bottom: 12px;
+      animation: resultBounce 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 0.2s both;
+    }
+
+    @keyframes resultBounce {
+      from {
+        transform: scale(0) rotate(-20deg)
+      }
+
+      to {
+        transform: scale(1) rotate(0)
+      }
+    }
+
+    .result-verdict {
+      font-family: 'Syne', sans-serif;
+      font-size: 28px;
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+
+    .verdict-correct {
+      color: #2e7d32;
+    }
+
+    .verdict-wrong {
+      color: #c62828;
+    }
+
+    .verdict-partial {
+      color: #e65100;
+    }
+
+    .result-explanation {
+      font-size: 15px;
+      color: var(--text-mid);
+      line-height: 1.6;
+      margin-bottom: 20px;
+    }
+
+    .result-effect {
+      background: #f5f5f5;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 20px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .effect-chip {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .effect-positive {
+      background: #e8f5e9;
+      color: #2e7d32;
+    }
+
+    .effect-negative {
+      background: #fce4ec;
+      color: #c62828;
+    }
+
+    .effect-neutral {
+      background: #e3f2fd;
+      color: #1565c0;
+    }
+
+    .result-lesson {
+      background: linear-gradient(135deg, #e3f2fd, #e8f0fe);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 24px;
+      text-align: left;
+    }
+
+    .lesson-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: #1565c0;
+      margin-bottom: 6px;
+    }
+
+    .lesson-text {
+      font-size: 13px;
+      color: #37474f;
+      line-height: 1.5;
+    }
+
+    .btn-next {
+      background: linear-gradient(135deg, var(--leaf), #1b5e20);
+      color: white;
+      font-family: 'Syne', sans-serif;
+      font-size: 16px;
+      font-weight: 700;
+      border: none;
+      padding: 14px 36px;
+      border-radius: 50px;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(46, 106, 46, 0.4);
+      transition: all 0.2s;
+      letter-spacing: 0.5px;
+    }
+
+    .btn-next:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 30px rgba(46, 106, 46, 0.5);
+    }
+
+    /* ─── END SCREEN ─── */
+    #endscreen {
+      align-items: center;
+      justify-content: center;
+      padding: 40px 20px;
+      text-align: center;
+    }
+
+    .end-card {
+      background: var(--card-bg);
+      border-radius: 28px;
+      padding: 40px 36px;
+      max-width: 520px;
+      width: 100%;
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.25);
+    }
+
+    .end-trophy {
+      font-size: 80px;
+      margin-bottom: 16px;
+      animation: trophy 1s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    }
+
+    @keyframes trophy {
+      from {
+        transform: scale(0)rotate(-30deg)
+      }
+
+      to {
+        transform: scale(1)rotate(0)
+      }
+    }
+
+    .end-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 32px;
+      font-weight: 800;
+      color: var(--text-dark);
+      margin-bottom: 6px;
+    }
+
+    .end-subtitle {
+      font-size: 15px;
+      color: var(--text-mid);
+      margin-bottom: 28px;
+    }
+
+    .end-score-big {
+      font-family: 'Syne', sans-serif;
+      font-size: 72px;
+      font-weight: 800;
+      color: var(--leaf);
+      line-height: 1;
+      margin-bottom: 4px;
+    }
+
+    .end-score-label {
+      font-size: 14px;
+      color: #90a4ae;
+      margin-bottom: 28px;
+    }
+
+    .end-stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+
+    .end-stat-box {
+      background: #f5f5f5;
+      border-radius: 14px;
+      padding: 16px 10px;
+      text-align: center;
+    }
+
+    .end-stat-icon {
+      font-size: 24px;
+      margin-bottom: 4px;
+    }
+
+    .end-stat-val {
+      font-family: 'Syne', sans-serif;
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--text-dark);
+    }
+
+    .end-stat-lbl {
+      font-size: 11px;
+      color: #90a4ae;
+    }
+
+    .grade-band {
+      border-radius: 14px;
+      padding: 14px 20px;
+      margin-bottom: 24px;
+      font-family: 'Syne', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .grade-a {
+      background: #e8f5e9;
+      color: #2e7d32;
+    }
+
+    .grade-b {
+      background: #e3f2fd;
+      color: #1565c0;
+    }
+
+    .grade-c {
+      background: #fff8e1;
+      color: #e65100;
+    }
+
+    .grade-d {
+      background: #fce4ec;
+      color: #c62828;
+    }
+
+    .btn-restart {
+      background: linear-gradient(135deg, var(--leaf), #1b5e20);
+      color: white;
+      font-family: 'Syne', sans-serif;
+      font-size: 16px;
+      font-weight: 700;
+      border: none;
+      padding: 16px 40px;
+      border-radius: 50px;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(46, 106, 46, 0.4);
+      transition: all 0.2s;
+    }
+
+    .btn-restart:hover {
+      transform: translateY(-2px);
+    }
+
+    /* ─── TOAST ─── */
+    .toast {
+      position: fixed;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: rgba(20, 40, 20, 0.95);
+      color: white;
+      padding: 12px 24px;
+      border-radius: 50px;
+      font-size: 14px;
+      font-weight: 500;
+      z-index: 300;
+      transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+      white-space: nowrap;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+    }
+
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Responsive */
+    @media(max-width:700px) {
+      .game-area {
+        grid-template-columns: 1fr;
+      }
+
+      .left-panel {
+        display: none;
+      }
+
+      .options-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .hud {
+        gap: 8px;
+      }
+
+      .hud-logo {
+        font-size: 12px;
+      }
+    }
+
+    /* Disabled state for buttons while showing result */
+    .option-btn.disabled {
+      pointer-events: none;
+      opacity: 0.5;
+    }
+
+    .option-btn.selected-correct {
+      border-color: var(--sprout);
+      background: #e8f5e9;
+    }
+
+    .option-btn.selected-wrong {
+      border-color: var(--danger);
+      background: #fce4ec;
+    }
+
+    .option-btn.correct-reveal {
+      border-color: var(--sprout);
+      background: #e8f5e9;
+      opacity: 0.9;
+    }
+
+    /* ─── INFO BUTTON ─── */
+    .info-btn {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      z-index: 500;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 255, 255, 0.25);
+      background: rgba(0, 180, 216, 0.2);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: white;
+      font-size: 20px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 20px rgba(0, 180, 216, 0.3), inset 0 0 12px rgba(0, 180, 216, 0.15);
+      transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .info-btn:hover {
+      transform: scale(1.12);
+      box-shadow: 0 6px 28px rgba(0, 180, 216, 0.5), inset 0 0 16px rgba(0, 180, 216, 0.25);
+      border-color: rgba(0, 180, 216, 0.6);
+      background: rgba(0, 180, 216, 0.35);
+    }
+
+    .info-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* ─── INFO OVERLAY & POPUP ─── */
+    .info-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      padding: 20px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.35s ease;
+    }
+
+    .info-overlay.show {
+      opacity: 1;
+      pointer-events: all;
+    }
+
+    .info-popup {
+      background: linear-gradient(145deg, #ffffff, #f0f7f0);
+      border-radius: 24px;
+      padding: 36px 32px 30px;
+      max-width: 520px;
+      width: 100%;
+      box-shadow: 0 40px 100px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(76, 175, 80, 0.15);
+      transform: scale(0.85) translateY(20px);
+      transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+      position: relative;
+      max-height: 85vh;
+      overflow-y: auto;
+    }
+
+    .info-overlay.show .info-popup {
+      transform: scale(1) translateY(0);
+    }
+
+    .info-close {
+      position: absolute;
+      top: 14px;
+      right: 16px;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: none;
+      background: #f5f5f5;
+      color: #666;
+      font-size: 18px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+    }
+
+    .info-close:hover {
+      background: #e0e0e0;
+      color: #333;
+      transform: rotate(90deg);
+    }
+
+    .info-popup .info-icon-big {
+      font-size: 48px;
+      display: block;
+      text-align: center;
+      margin-bottom: 10px;
+    }
+
+    .info-popup h2 {
+      font-family: 'Syne', sans-serif;
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--text-dark);
+      text-align: center;
+      margin-bottom: 6px;
+      line-height: 1.2;
+    }
+
+    .info-popup h2 span {
+      color: var(--leaf);
+    }
+
+    .info-popup .info-subtitle {
+      text-align: center;
+      font-size: 13px;
+      color: #90a4ae;
+      margin-bottom: 20px;
+      font-weight: 500;
+    }
+
+    .info-section {
+      background: #f8faf8;
+      border-radius: 14px;
+      padding: 16px 18px;
+      margin-bottom: 14px;
+      border-left: 4px solid var(--leaf);
+    }
+
+    .info-section.maarif {
+      border-left-color: var(--ai);
+      background: #f0f8ff;
+    }
+
+    .info-section h3 {
+      font-family: 'Syne', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--leaf);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      letter-spacing: 0.5px;
+    }
+
+    .info-section.maarif h3 {
+      color: #0077b6;
+    }
+
+    .info-section p {
+      font-size: 13.5px;
+      color: var(--text-mid);
+      line-height: 1.65;
+    }
+
+    .info-section p strong {
+      color: var(--text-dark);
+    }
+
+    .info-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      margin-top: 6px;
+    }
+
+    .info-tag {
+      padding: 5px 14px;
+      border-radius: 30px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+    }
+
+    .info-tag.green {
+      background: #e8f5e9;
+      color: #2e7d32;
+    }
+
+    .info-tag.blue {
+      background: #e3f2fd;
+      color: #1565c0;
+    }
+
+    .info-tag.orange {
+      background: #fff8e1;
+      color: #e65100;
+    }
+
+    @media(max-width:500px) {
+      .info-popup {
+        padding: 28px 20px 22px;
+        border-radius: 18px;
+      }
+
+      .info-popup h2 {
+        font-size: 18px;
+      }
+
+      .info-section p {
+        font-size: 12.5px;
+      }
+    }
+
+    /* ─── END GAME OVERLAY (Kutlama / Tekrar Dene) ─── */
+    .endgame-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      padding: 20px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.4s ease;
+    }
+
+    .endgame-overlay.show {
+      opacity: 1;
+      pointer-events: all;
+    }
+
+    .endgame-card {
+      background: white;
+      border-radius: 28px;
+      padding: 40px 36px;
+      max-width: 500px;
+      width: 100%;
+      box-shadow: 0 40px 100px rgba(0, 0, 0, 0.4);
+      text-align: center;
+      transform: scale(0.8) translateY(30px);
+      transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .endgame-overlay.show .endgame-card {
+      transform: scale(1) translateY(0);
+    }
+
+    /* Celebration card */
+    .endgame-card.celebration {
+      border: 3px solid #66bb6a;
+      background: linear-gradient(145deg, #f0fff0, #e8f5e9, #ffffff);
+    }
+
+    .endgame-card.tryagain {
+      border: 3px solid #ff8c00;
+      background: linear-gradient(145deg, #fffef0, #fff8e1, #ffffff);
+    }
+
+    .endgame-emoji {
+      font-size: 72px;
+      display: block;
+      margin-bottom: 12px;
+      animation: resultBounce 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 0.2s both;
+    }
+
+    .endgame-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 28px;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+
+    .endgame-title.success {
+      color: #2e7d32;
+    }
+
+    .endgame-title.fail {
+      color: #e65100;
+    }
+
+    .endgame-subtitle {
+      font-size: 15px;
+      color: var(--text-mid);
+      line-height: 1.6;
+      margin-bottom: 20px;
+    }
+
+    .endgame-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 22px;
+    }
+
+    .endgame-stat {
+      background: #f5f5f5;
+      border-radius: 14px;
+      padding: 14px 8px;
+      text-align: center;
+    }
+
+    .endgame-stat-icon {
+      font-size: 22px;
+      margin-bottom: 2px;
+    }
+
+    .endgame-stat-val {
+      font-family: 'Syne', sans-serif;
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--text-dark);
+    }
+
+    .endgame-stat-lbl {
+      font-size: 11px;
+      color: #90a4ae;
+    }
+
+    /* Password box */
+    .password-box {
+      background: linear-gradient(135deg, #1b5e20, #2e7d32);
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 22px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 8px 30px rgba(46, 106, 46, 0.4);
+    }
+
+    .password-box::before {
+      content: '';
+      position: absolute;
+      top: -50%;
+      left: -50%;
+      width: 200%;
+      height: 200%;
+      background: conic-gradient(from 0deg, transparent, rgba(255, 255, 255, 0.1), transparent, rgba(255, 255, 255, 0.05), transparent);
+      animation: passwordSpin 4s linear infinite;
+    }
+
+    @keyframes passwordSpin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .password-label {
+      font-family: 'Syne', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.7);
+      margin-bottom: 8px;
+      position: relative;
+    }
+
+    .password-value {
+      font-family: 'Syne', sans-serif;
+      font-size: 48px;
+      font-weight: 800;
+      color: white;
+      letter-spacing: 12px;
+      text-shadow: 0 0 20px rgba(102, 187, 106, 0.8), 0 0 40px rgba(102, 187, 106, 0.4);
+      position: relative;
+      animation: passwordGlow 2s ease-in-out infinite;
+    }
+
+    @keyframes passwordGlow {
+
+      0%,
+      100% {
+        text-shadow: 0 0 20px rgba(102, 187, 106, 0.8), 0 0 40px rgba(102, 187, 106, 0.4);
+      }
+
+      50% {
+        text-shadow: 0 0 30px rgba(102, 187, 106, 1), 0 0 60px rgba(102, 187, 106, 0.6), 0 0 80px rgba(102, 187, 106, 0.3);
+      }
+    }
+
+    /* Confetti */
+    .confetti-container {
+      position: fixed;
+      inset: 0;
+      z-index: 750;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .confetti-piece {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      top: -20px;
+      border-radius: 2px;
+      animation: confettiFall linear forwards;
+    }
+
+    @keyframes confettiFall {
+      0% {
+        transform: translateY(0) rotate(0deg) scale(1);
+        opacity: 1;
+      }
+
+      80% {
+        opacity: 1;
+      }
+
+      100% {
+        transform: translateY(110vh) rotate(720deg) scale(0.5);
+        opacity: 0;
+      }
+    }
+
+    /* Try Again section */
+    .tryagain-message {
+      background: linear-gradient(135deg, #fff3e0, #ffe0b2);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 22px;
+      border-left: 4px solid #ff8c00;
+    }
+
+    .tryagain-message p {
+      font-size: 14px;
+      color: #e65100;
+      line-height: 1.6;
+      font-weight: 500;
+    }
+
+    .btn-endgame {
+      font-family: 'Syne', sans-serif;
+      font-size: 16px;
+      font-weight: 700;
+      border: none;
+      padding: 14px 36px;
+      border-radius: 50px;
+      cursor: pointer;
+      transition: all 0.2s;
+      letter-spacing: 0.5px;
+      color: white;
+    }
+
+    .btn-endgame:hover {
+      transform: translateY(-2px);
+    }
+
+    .btn-endgame:active {
+      transform: translateY(0);
+    }
+
+    .btn-endgame.green {
+      background: linear-gradient(135deg, var(--leaf), #1b5e20);
+      box-shadow: 0 6px 20px rgba(46, 106, 46, 0.4);
+    }
+
+    .btn-endgame.orange {
+      background: linear-gradient(135deg, #ff8c00, #e65100);
+      box-shadow: 0 6px 20px rgba(230, 81, 0, 0.4);
+    }
+
+    .score-percentage {
+      font-family: 'Syne', sans-serif;
+      font-size: 52px;
+      font-weight: 800;
+      line-height: 1;
+      margin-bottom: 4px;
+    }
+
+    .score-percentage.success {
+      color: #2e7d32;
+    }
+
+    .score-percentage.fail {
+      color: #e65100;
+    }
+
+    .score-sublabel {
+      font-size: 13px;
+      color: #90a4ae;
+      margin-bottom: 20px;
+    }
+  </style>
 </head>
+
 <body>
 
-<!-- Background -->
-<div class="bg-scene">
-  <div class="bg-sun"></div>
-  <div class="bg-cloud cloud1"></div>
-  <div class="bg-cloud cloud2"></div>
-  <div class="crop-row" id="cropRow"></div>
-</div>
-
-<div id="app">
-
-<!-- ══════════ INTRO SCREEN ══════════ -->
-<div id="intro" class="screen active">
-  <div class="intro-badge">🌾 Eğitim Simülasyonu</div>
-  <h1 class="intro-title">Tarla<br><span>Yöneticisi</span></h1>
-  <p class="intro-subtitle">AI Destekli Akıllı Tarım Simülasyonu</p>
-
-  <div class="intro-card">
-    <h3>📋 Nasıl Oynanır?</h3>
-    <ul class="rule-list">
-      <li>
-        <div class="rule-icon ri-green">🌱</div>
-        <span>Bir <strong>tarla yöneticisisin</strong>. Buğday tarlandan elde edeceğin hasat senin sorumluluğunda.</span>
-      </li>
-      <li>
-        <div class="rule-icon ri-blue">🤖</div>
-        <span><strong>AI asistanın AGRI-1</strong> sensör verilerini analiz ederek seni uyarıyor. Ama kararı <em>sen</em> veriyorsun.</span>
-      </li>
-      <li>
-        <div class="rule-icon ri-warn">⚡</div>
-        <span>Her senaryoda <strong>4 seçenek</strong> sunulur. En doğru kararı bulmaya çalış — yanlış kararların sonucu görürsün!</span>
-      </li>
-      <li>
-        <div class="rule-icon ri-red">📊</div>
-        <span><strong>Tarla sağlığı, su, gübre</strong> kaynaklarını verimli kullan. Hasat puanını maksimuma çıkar!</span>
-      </li>
-    </ul>
+  <!-- Background -->
+  <div class="bg-scene">
+    <div class="bg-sun"></div>
+    <div class="bg-cloud cloud1"></div>
+    <div class="bg-cloud cloud2"></div>
+    <div class="crop-row" id="cropRow"></div>
   </div>
 
-  <div class="stat-preview">
-    <div class="stat-pre-card">
-      <div class="stat-pre-icon">🌾</div>
-      <div class="stat-pre-label">Başlangıç Sağlığı</div>
-      <div class="stat-pre-val">100%</div>
-    </div>
-    <div class="stat-pre-card">
-      <div class="stat-pre-icon">💧</div>
-      <div class="stat-pre-label">Su Deposu</div>
-      <div class="stat-pre-val">80L</div>
-    </div>
-    <div class="stat-pre-card">
-      <div class="stat-pre-icon">🏆</div>
-      <div class="stat-pre-label">Senaryo Sayısı</div>
-      <div class="stat-pre-val">8</div>
-    </div>
-    <div class="stat-pre-card">
-      <div class="stat-pre-icon">⚡</div>
-      <div class="stat-pre-label">Gübre Stoğu</div>
-      <div class="stat-pre-val">50kg</div>
+  <!-- ══════════ INFO BUTTON & POPUP ══════════ -->
+  <button class="info-btn" id="infoBtn" onclick="toggleInfoPopup()" title="Bilgi">ℹ️</button>
+
+  <div class="info-overlay" id="infoOverlay" onclick="closeInfoFromOverlay(event)">
+    <div class="info-popup">
+      <button class="info-close" onclick="toggleInfoPopup()">✕</button>
+      <div class="info-icon-big">🌾</div>
+      <h2>Tarla <span>Yöneticisi</span></h2>
+      <p class="info-subtitle">AI Destekli Akıllı Tarım Simülasyonu</p>
+
+      <div class="info-section">
+        <h3>🎮 Bu Oyun Ne Hakkında?</h3>
+        <p>Bir <strong>tarla yöneticisi</strong> olarak buğday tarlasını yönetiyorsun. Sensörlerden gelen verileri
+          okuyor, yapay zeka asistanının önerilerini değerlendiriyor ve <strong>doğru tarımsal kararları</strong>
+          vermeye çalışıyorsun. Su yönetimi, zararlı mücadelesi, gübreleme ve iklim değişikliği gibi gerçek tarım
+          senaryolarıyla karşılaşıyorsun.</p>
+      </div>
+
+      <div class="info-section maarif">
+        <h3>📘 Maarif Modeli ile Bağlantısı</h3>
+        <p>Bu simülasyon, <strong>Maarif eğitim modeline</strong> uygun olarak tasarlanmıştır. Öğrencilerin
+          <strong>yaparak ve yaşayarak öğrenmesini</strong> destekler. Tarım, biyoloji ve çevre bilimi derslerindeki
+          kazanımlarla doğrudan ilişkilidir. Karar verme, eleştirel düşünme ve <strong>problem çözme
+            becerilerini</strong> geliştirmeyi hedefler. Yapay zeka okuryazarlığı da bu sürecin doğal bir parçasıdır.
+        </p>
+      </div>
+
+      <div class="info-tags">
+        <span class="info-tag green">🌱 Tarım & Biyoloji</span>
+        <span class="info-tag blue">🤖 Yapay Zeka</span>
+        <span class="info-tag orange">🧠 Eleştirel Düşünme</span>
+      </div>
     </div>
   </div>
 
-  <button class="btn-start" onclick="startGame()">🌱 Oyunu Başlat</button>
-</div>
+  <div id="app">
 
-<!-- ══════════ GAME SCREEN ══════════ -->
-<div id="game" class="screen">
+    <!-- ══════════ INTRO SCREEN ══════════ -->
+    <div id="intro" class="screen active">
+      <div class="intro-badge">🌾 Eğitim Simülasyonu</div>
+      <h1 class="intro-title">Tarla<br><span>Yöneticisi</span></h1>
+      <p class="intro-subtitle">AI Destekli Akıllı Tarım Simülasyonu</p>
 
-  <!-- HUD -->
-  <div class="hud">
-    <div class="hud-logo">AGRI<span>SIM</span></div>
-    <div class="hud-stats">
-      <div class="hud-stat">
-        <span class="stat-icon">🌾</span>
-        <span>Sağlık</span>
-        <div class="health-bar-wrap">
-          <div class="health-bar" id="healthBar" style="width:100%"></div>
+      <div class="intro-card">
+        <h3>📋 Nasıl Oynanır?</h3>
+        <ul class="rule-list">
+          <li>
+            <div class="rule-icon ri-green">🌱</div>
+            <span>Bir <strong>tarla yöneticisisin</strong>. Buğday tarlandan elde edeceğin hasat senin
+              sorumluluğunda.</span>
+          </li>
+          <li>
+            <div class="rule-icon ri-blue">🤖</div>
+            <span><strong>AI asistanın AGRI-1</strong> sensör verilerini analiz ederek seni uyarıyor. Ama kararı
+              <em>sen</em> veriyorsun.</span>
+          </li>
+          <li>
+            <div class="rule-icon ri-warn">⚡</div>
+            <span>Her senaryoda <strong>4 seçenek</strong> sunulur. En doğru kararı bulmaya çalış — yanlış kararların
+              sonucu görürsün!</span>
+          </li>
+          <li>
+            <div class="rule-icon ri-red">📊</div>
+            <span><strong>Tarla sağlığı, su, gübre</strong> kaynaklarını verimli kullan. Hasat puanını maksimuma
+              çıkar!</span>
+          </li>
+        </ul>
+      </div>
+
+      <div class="stat-preview">
+        <div class="stat-pre-card">
+          <div class="stat-pre-icon">🌾</div>
+          <div class="stat-pre-label">Başlangıç Sağlığı</div>
+          <div class="stat-pre-val">100%</div>
         </div>
-        <span class="stat-val" id="healthVal">100</span>
-      </div>
-      <div class="hud-stat">
-        <span class="stat-icon">💧</span>
-        <span>Su</span>
-        <span class="stat-val" id="waterVal">80L</span>
-      </div>
-      <div class="hud-stat">
-        <span class="stat-icon">⚡</span>
-        <span>Gübre</span>
-        <span class="stat-val" id="fertVal">50kg</span>
-      </div>
-      <div class="hud-stat">
-        <span class="stat-icon">🏆</span>
-        <span>Puan</span>
-        <span class="stat-val" id="scoreVal">0</span>
-      </div>
-    </div>
-    <div class="hud-season" id="seasonBadge">🌤 İlkbahar Dönemi</div>
-    <button class="btn-fullscreen" id="btnFullscreen" onclick="toggleFullscreen()" title="Tam Ekran">⛶</button>
-  </div>
-
-  <div class="game-area">
-
-    <!-- LEFT PANEL -->
-    <div class="left-panel">
-      <div>
-        <div class="panel-title">Tarla Haritası</div>
-        <div class="field-map-card">
-          <div class="field-grid" id="fieldGrid"></div>
+        <div class="stat-pre-card">
+          <div class="stat-pre-icon">💧</div>
+          <div class="stat-pre-label">Su Deposu</div>
+          <div class="stat-pre-val">80L</div>
+        </div>
+        <div class="stat-pre-card">
+          <div class="stat-pre-icon">🏆</div>
+          <div class="stat-pre-label">Senaryo Sayısı</div>
+          <div class="stat-pre-val">8</div>
+        </div>
+        <div class="stat-pre-card">
+          <div class="stat-pre-icon">⚡</div>
+          <div class="stat-pre-label">Gübre Stoğu</div>
+          <div class="stat-pre-val">50kg</div>
         </div>
       </div>
 
-      <div>
-        <div class="panel-title">Canlı Sensör Verileri</div>
-        <div class="sensor-card" id="sensorPanel"></div>
-      </div>
+      <button class="btn-start" onclick="startGame()">🌱 Oyunu Başlat</button>
+    </div>
 
-      <div>
-        <div class="panel-title">Karar Geçmişi</div>
-        <div class="history-card" id="historyLog">
-          <div class="history-item">
-            <div class="history-dot" style="background:#90a4ae"></div>
-            <span>Simülasyon başladı. İlk senaryo yükleniyor…</span>
+    <!-- ══════════ GAME SCREEN ══════════ -->
+    <div id="game" class="screen">
+
+      <!-- HUD -->
+      <div class="hud">
+        <div class="hud-logo">AGRI<span>SIM</span></div>
+        <div class="hud-stats">
+          <div class="hud-stat">
+            <span class="stat-icon">🌾</span>
+            <span>Sağlık</span>
+            <div class="health-bar-wrap">
+              <div class="health-bar" id="healthBar" style="width:100%"></div>
+            </div>
+            <span class="stat-val" id="healthVal">100</span>
+          </div>
+          <div class="hud-stat">
+            <span class="stat-icon">💧</span>
+            <span>Su</span>
+            <span class="stat-val" id="waterVal">80L</span>
+          </div>
+          <div class="hud-stat">
+            <span class="stat-icon">⚡</span>
+            <span>Gübre</span>
+            <span class="stat-val" id="fertVal">50kg</span>
+          </div>
+          <div class="hud-stat">
+            <span class="stat-icon">🏆</span>
+            <span>Puan</span>
+            <span class="stat-val" id="scoreVal">0</span>
           </div>
         </div>
+        <div class="hud-season" id="seasonBadge">🌤 İlkbahar Dönemi</div>
+        <button class="btn-fullscreen" id="btnFullscreen" onclick="toggleFullscreen()" title="Tam Ekran">⛶</button>
+      </div>
+
+      <div class="game-area">
+
+        <!-- LEFT PANEL -->
+        <div class="left-panel">
+          <div>
+            <div class="panel-title">Tarla Haritası</div>
+            <div class="field-map-card">
+              <div class="field-grid" id="fieldGrid"></div>
+            </div>
+          </div>
+
+          <div>
+            <div class="panel-title">Canlı Sensör Verileri</div>
+            <div class="sensor-card" id="sensorPanel"></div>
+          </div>
+
+          <div>
+            <div class="panel-title">Karar Geçmişi</div>
+            <div class="history-card" id="historyLog">
+              <div class="history-item">
+                <div class="history-dot" style="background:#90a4ae"></div>
+                <span>Simülasyon başladı. İlk senaryo yükleniyor…</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- CENTER PANEL -->
+        <div class="center-panel" id="centerPanel">
+          <!-- Scenario loaded here by JS -->
+        </div>
+
       </div>
     </div>
 
-    <!-- CENTER PANEL -->
-    <div class="center-panel" id="centerPanel">
-      <!-- Scenario loaded here by JS -->
-    </div>
+    <!-- ══════════ END SCREEN (minimal, overlay used instead) ══════════ -->
+    <div id="endscreen" class="screen"></div>
 
+  </div><!-- #app -->
+
+  <!-- Result Overlay -->
+  <div class="result-overlay" id="resultOverlay">
+    <div class="result-card">
+      <span class="result-icon-big" id="resultIcon">✅</span>
+      <div class="result-verdict" id="resultVerdict">Harika Karar!</div>
+      <p class="result-explanation" id="resultExplanation">Açıklama burada.</p>
+      <div class="result-effect" id="resultEffect"></div>
+      <div class="result-lesson">
+        <div class="lesson-title">💡 Öğrenme Notu</div>
+        <div class="lesson-text" id="lessonText">Ders notu burada.</div>
+      </div>
+      <button class="btn-next" id="btnNext" onclick="nextScenario()">Sonraki Senaryo →</button>
+    </div>
   </div>
-</div>
 
-<!-- ══════════ END SCREEN ══════════ -->
-<div id="endscreen" class="screen">
-  <div class="end-card">
-    <div class="end-trophy" id="endTrophy">🏆</div>
-    <h2 class="end-title" id="endTitle">Hasat Tamamlandı!</h2>
-    <p class="end-subtitle" id="endSubtitle">Bu sezon tarlayı başarıyla yönettin.</p>
-    <div class="end-score-big" id="endScore">0</div>
-    <div class="end-score-label">/ 800 puan</div>
-    <div class="end-stats-grid">
-      <div class="end-stat-box">
-        <div class="end-stat-icon">✅</div>
-        <div class="end-stat-val" id="endCorrect">0</div>
-        <div class="end-stat-lbl">Doğru Karar</div>
-      </div>
-      <div class="end-stat-box">
-        <div class="end-stat-icon">❌</div>
-        <div class="end-stat-val" id="endWrong">0</div>
-        <div class="end-stat-lbl">Yanlış Karar</div>
-      </div>
-      <div class="end-stat-box">
-        <div class="end-stat-icon">🌾</div>
-        <div class="end-stat-val" id="endHealth">0</div>
-        <div class="end-stat-lbl">Final Sağlık</div>
-      </div>
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <!-- End Game Overlay -->
+  <div class="endgame-overlay" id="endgameOverlay">
+    <div class="endgame-card" id="endgameCard">
+      <div class="endgame-emoji" id="endgameEmoji">🎉</div>
+      <div class="endgame-title" id="endgameTitle">Tebrikler!</div>
+      <p class="endgame-subtitle" id="endgameSubtitle">Harika bir performans gösterdin!</p>
+      <div class="score-percentage" id="endgamePct">0%</div>
+      <div class="score-sublabel" id="endgamePctLabel">Başarı Oranı</div>
+      <div class="endgame-stats" id="endgameStats"></div>
+      <div id="endgamePasswordArea"></div>
+      <div id="endgameMessageArea"></div>
+      <button class="btn-endgame" id="endgameBtn" onclick="restartGame()">🔄 Tekrar Oyna</button>
     </div>
-    <div class="grade-band" id="gradeBand"></div>
-    <button class="btn-restart" onclick="restartGame()">🔄 Tekrar Oyna</button>
   </div>
-</div>
 
-</div><!-- #app -->
+  <!-- Confetti Container -->
+  <div class="confetti-container" id="confettiContainer"></div>
 
-<!-- Result Overlay -->
-<div class="result-overlay" id="resultOverlay">
-  <div class="result-card">
-    <span class="result-icon-big" id="resultIcon">✅</span>
-    <div class="result-verdict" id="resultVerdict">Harika Karar!</div>
-    <p class="result-explanation" id="resultExplanation">Açıklama burada.</p>
-    <div class="result-effect" id="resultEffect"></div>
-    <div class="result-lesson">
-      <div class="lesson-title">💡 Öğrenme Notu</div>
-      <div class="lesson-text" id="lessonText">Ders notu burada.</div>
-    </div>
-    <button class="btn-next" id="btnNext" onclick="nextScenario()">Sonraki Senaryo →</button>
-  </div>
-</div>
+  <script>
+    // ═══════════════════════════════════════════════
+    //  INFO POPUP
+    // ═══════════════════════════════════════════════
+    function toggleInfoPopup() {
+      const overlay = document.getElementById('infoOverlay');
+      overlay.classList.toggle('show');
+    }
+    function closeInfoFromOverlay(e) {
+      if (e.target === e.currentTarget) toggleInfoPopup();
+    }
 
-<!-- Toast -->
-<div class="toast" id="toast"></div>
+    // ═══════════════════════════════════════════════
+    //  GAME STATE
+    // ═══════════════════════════════════════════════
+    let state = {
+      health: 100,
+      water: 80,
+      fertilizer: 50,
+      score: 0,
+      correct: 0,
+      wrong: 0,
+      currentScenario: 0,
+      history: []
+    };
 
-<script>
-// ═══════════════════════════════════════════════
-//  GAME STATE
-// ═══════════════════════════════════════════════
-let state = {
-  health: 100,
-  water: 80,
-  fertilizer: 50,
-  score: 0,
-  correct: 0,
-  wrong: 0,
-  currentScenario: 0,
-  history: []
-};
+    const seasons = ['🌱 İlkbahar Başlangıcı', '🌤 İlkbahar Ortası', '☀️ Yaz Başlangıcı', '🌡️ Yaz Ortası', '🍂 Sonbahar'];
 
-const seasons = ['🌱 İlkbahar Başlangıcı','🌤 İlkbahar Ortası','☀️ Yaz Başlangıcı','🌡️ Yaz Ortası','🍂 Sonbahar'];
+    // ═══════════════════════════════════════════════
+    //  SCENARIOS
+    // ═══════════════════════════════════════════════
+    const scenarios = [
+      {
+        id: 1,
+        season: 0,
+        icon: '💧',
+        iconBg: '#e3f2fd',
+        type: 'critical',
+        typeBadge: 'badge-critical',
+        typeLabel: '🚨 Kritik Uyarı',
+        title: 'Toprak Nemi Tehlikeli Düşüyor!',
+        affectedCells: ['D3', 'D4', 'E3'],
+        aiMessage: `Sensör verilerini inceledim. <strong>D3, D4, E3 bloklarında</strong> toprak nemi %18'in altına düştü — bu buğday için kritik eşik! Son 48 saatte yağış yok, sıcaklık 34°C. Bitkiler susuzluk stresine giriyor. Klorofil sensörü de sararmayı tespit etmeye başladı.`,
+        chips: [
+          { label: 'Nem: %18', cls: 'chip-red chip-pulse' },
+          { label: 'Sıcaklık: 34°C', cls: 'chip-orange' },
+          { label: 'Yağış: 0mm/48h', cls: 'chip-blue' },
+          { label: 'Klorofil: ⬇️', cls: 'chip-orange' },
+        ],
+        sensors: [
+          { icon: '💧', label: 'Toprak Nemi', value: '%18', pct: 18, color: '#ef5350' },
+          { icon: '🌡️', label: 'Sıcaklık', value: '34°C', pct: 80, color: '#ff7043' },
+          { icon: '☁️', label: 'Hava Nemi', value: '%41', pct: 41, color: '#42a5f5' },
+          { icon: '🌬️', label: 'Rüzgar', value: '12km/h', pct: 30, color: '#26c6da' },
+        ],
+        options: [
+          { emoji: '🚿', label: 'Hemen Sulama Yap', desc: 'Tüm tarlaya 20L sulama sistemi çalıştır.', correct: true },
+          { emoji: '⏳', label: 'Yarın Sula', desc: 'Yarın hava biraz serin olacak, bekle.', correct: false },
+          { emoji: '🧪', label: 'Gübre Uygula', desc: 'Besin eksikliği var, gübre ile çöz.', correct: false },
+          { emoji: '🔍', label: 'Sadece İzle', desc: 'Sensör yanılıyor olabilir, kontrol et.', correct: false },
+        ],
+        correctIndex: 0,
+        effects: {
+          correct: { health: +5, water: -20, fertilizer: 0, score: 100, label: 'Su -20L' },
+          wrong_1: { health: -15, water: 0, fertilizer: 0, score: 0, label: 'Sağlık -15' },
+          wrong_2: { health: -12, water: 0, fertilizer: -8, score: 0, label: 'Sağlık -12, Gübre -8' },
+          wrong_3: { health: -8, water: 0, fertilizer: 0, score: 20, label: 'Sağlık -8' },
+        },
+        explanation: {
+          correct: '✅ Mükemmel! Toprak nemi %18 kritik sınırın altındayken hızlı müdahale zorunluydu. Erken sulama sayesinde bitkiler strese girmedi ve verim korundu.',
+          wrong_1: '❌ Yanlış karar! Susuzluk stresindeki bitki 24 saat içinde telafi edilemez zarar görür. Buğdayda her 1 gün gecikmede %8-12 verim kaybı oluşur.',
+          wrong_2: '❌ Hata! Su eksikliğinde gübre besin taşıyamaz, aksine tuzluluk stresini artırır. Önce su, sonra beslenme!',
+          wrong_3: '❌ Dikkat! Sensör verileri 3 farklı ölçüm noktasının ortalamasıdır — sapma ihtimali düşük. Şüphe durumunda saha kontrolü gerekir ama acil aksiyonu geciktirmemelisin.',
+        },
+        lesson: '"Su stresi" buğdayda en kritik verim kaynaklarından biridir. Toprak nemi %20 altına düştüğünde bitkiler stoma kapatma refleksi gösterir ve fotosentez %40\'a kadar yavaşlar. Doğru zamanlı sulama, gübreden 3 kat daha etkilidir.',
+      },
+      {
+        id: 2,
+        season: 1,
+        icon: '🦗',
+        iconBg: '#fce4ec',
+        type: 'critical',
+        typeBadge: 'badge-critical',
+        typeLabel: '🚨 Zararlı Tespiti',
+        title: 'Yaprak Biti Saldırısı Başladı!',
+        affectedCells: ['A1', 'B1', 'B2'],
+        aiMessage: `Görsel sensör ve UV kamera analizi: <strong>A1, B1, B2 bloklarında</strong> yaprak biti kolonisi tespit edildi. Yoğunluk: 80 birey/cm² — ekonomik zarar eşiği aşıldı. Eğer 3 gün içinde müdahale edilmezse tüm tarlaya yayılabilir. Doğal avcı popülasyonu düşük.`,
+        chips: [
+          { label: 'Yoğunluk: 80/cm²', cls: 'chip-red chip-pulse' },
+          { label: '3 Blok Etkilendi', cls: 'chip-orange' },
+          { label: 'Hava: Nemli %72', cls: 'chip-blue' },
+          { label: 'Yayılım: Hızlı', cls: 'chip-red' },
+        ],
+        sensors: [
+          { icon: '🦗', label: 'Zararlı Yoğunluğu', value: 'Yüksek', pct: 80, color: '#ef5350' },
+          { icon: '🌿', label: 'Yaprak Rengi', value: 'Sarı-Yeşil', pct: 55, color: '#ffb300' },
+          { icon: '💧', label: 'Hava Nemi', value: '%72', pct: 72, color: '#42a5f5' },
+          { icon: '🌡️', label: 'Sıcaklık', value: '22°C', pct: 45, color: '#26c6da' },
+        ],
+        options: [
+          { emoji: '🧴', label: 'Biyolojik İlaç Uygula', desc: 'Hedefli biyopestisit, sadece etkilenen bloklara.', correct: true },
+          { emoji: '💥', label: 'Tüm Tarlayı İlaçla', desc: 'Kimyasal ilaç ile tüm alana uygula.', correct: false },
+          { emoji: '🐞', label: 'Uğur Böceği Sal', desc: 'Doğal düşman olan uğur böceği bırak.', correct: false },
+          { emoji: '✂️', label: 'Etkilenen Bitkileri Kes', desc: 'Kolonili bitkileri kökten kes, yayılmasın.', correct: false },
+        ],
+        correctIndex: 0,
+        effects: {
+          correct: { health: +3, water: 0, fertilizer: 0, score: 100, label: 'Zararlı engellendi' },
+          wrong_1: { health: -8, water: 0, fertilizer: 0, score: 20, label: 'Faydalı böcekler öldü' },
+          wrong_2: { health: -5, water: 0, fertilizer: 0, score: 40, label: 'Gecikmiş çözüm' },
+          wrong_3: { health: -20, water: 0, fertilizer: 0, score: 0, label: 'Verim kaybı büyük' },
+        },
+        explanation: {
+          correct: '✅ Doğru! Biyolojik pestisit hedefli çözümdür — ekosisteme minimum zarar verir, hızlı etkilidir ve direnç geliştirme riski düşüktür.',
+          wrong_1: '⚠️ Kısmen işe yarar ama fazla kimyasal: faydalı böcekleri, arıları öldürür ve toprağa kalıcı zarar verir. Ayrıca bit direnci gelişebilir.',
+          wrong_2: '⚠️ İyi düşünce ama yavaş! Uğur böceğinin yeterli popülasyona ulaşması 2-3 hafta sürer, bu sürede bit tüm tarlaya yayılır.',
+          wrong_3: '❌ Yanlış! Kolon geniş alana yayılmış durumda, kesmek hem verimi hem sağlıklı dokuyu yok eder. Kimyasal/biyolojik müdahale zorunludur.',
+        },
+        lesson: 'Entegre zararlı yönetimi (IPM) önce biyolojik, sonra kimyasal çözümü öngörür. Ekonomik zarar eşiği aşıldığında hedefe özgü biyopestisit kullanımı hem çevre dostu hem de etkilidir. Kimyasal ilaçlar son çare olarak kullanılmalıdır.',
+      },
+      {
+        id: 3,
+        season: 1,
+        icon: '🧪',
+        iconBg: '#fff8e1',
+        type: 'warning',
+        typeBadge: 'badge-warning',
+        typeLabel: '⚠️ Toprak Analizi',
+        title: 'Azot Eksikliği Tespit Edildi',
+        affectedCells: ['B3', 'C3', 'C4'],
+        aiMessage: `Toprak elektrokimyasal sensörleri: <strong>Azot seviyesi kritik sınıra yakın</strong> — 18 ppm (önerilen: 25-40 ppm). Yaprakların alt tarafında sararma başlangıcı görülüyor. Bitki büyümesi yavaşladı. 10 gün içinde müdahale edilmezse verim %25-30 düşebilir.`,
+        chips: [
+          { label: 'N: 18ppm (düşük)', cls: 'chip-orange chip-pulse' },
+          { label: 'Yaprak Sarı', cls: 'chip-orange' },
+          { label: 'Büyüme: Yavaş', cls: 'chip-red' },
+          { label: 'pH: 6.8 (normal)', cls: 'chip-green' },
+        ],
+        sensors: [
+          { icon: '🧪', label: 'Azot (N)', value: '18ppm', pct: 35, color: '#ff7043' },
+          { icon: '🪨', label: 'Fosfor (P)', value: '38ppm', pct: 75, color: '#66bb6a' },
+          { icon: '⚗️', label: 'Potasyum (K)', value: '42ppm', pct: 82, color: '#42a5f5' },
+          { icon: '🌡️', label: 'Toprak pH', value: '6.8', pct: 68, color: '#26c6da' },
+        ],
+        options: [
+          { emoji: '🌱', label: 'Üre Gübresi Uygula', desc: '%46 N içerikli üre, 15 kg/dönüm sulama ile.', correct: true },
+          { emoji: '💧', label: 'Daha Fazla Sula', desc: 'Su ile azot sorunu çözülür.', correct: false },
+          { emoji: '🔥', label: 'Kompost Ekle', desc: 'Organik kompost toprak zenginleştirir.', correct: false },
+          { emoji: '⏭️', label: 'Hasat Zamanı Bekle', desc: 'Hafif eksiklik, kendiliğinden düzelir.', correct: false },
+        ],
+        correctIndex: 0,
+        effects: {
+          correct: { health: +8, water: -5, fertilizer: -15, score: 100, label: 'Azot giderildi, Sağlık +8' },
+          wrong_1: { health: -10, water: -15, fertilizer: 0, score: 0, label: 'Azot hâlâ eksik, Sağlık -10' },
+          wrong_2: { health: +2, water: 0, fertilizer: -10, score: 40, label: 'Gecikmiş çözüm' },
+          wrong_3: { health: -18, water: 0, fertilizer: 0, score: 0, label: 'Kalıcı verim kaybı' },
+        },
+        explanation: {
+          correct: '✅ Harika! Üre, azot eksikliğinin en hızlı çözümüdür. Sulamayla birlikte uygulandığında 5-7 günde etki gösterir ve yaprak sararması durur.',
+          wrong_1: '❌ Yanlış! Su azot taşıyıcısıdır ama kaynağı değil. Fazla sulama toprağı yıkar, mevcut azotu da bitkiden uzaklaştırır.',
+          wrong_2: '⚠️ Uzun vadede iyi ama yavaş! Kompostun azota dönüşmesi 4-8 hafta alır. Acil eksiklikte üre çok daha hızlı etkilidir.',
+          wrong_3: '❌ Hata! Azot eksikliği kendiliğinden iyileşmez. Her geçen gün bitkinin protein sentezi durur ve telafi edilemez verim kaybı oluşur.',
+        },
+        lesson: 'Azot (N), bitkinin yaprak yeşilliğini (klorofil) ve protein sentezini sağlayan en kritik besindir. Eksikliği önce alt yapraklarda sararma ile kendini belli eder. Üre (%46 N) hızlı etki gösteren en yaygın takviyedir. Uygulamayı sulamayla birleştirmek çok önemlidir.',
+      },
+      {
+        id: 4,
+        season: 2,
+        icon: '🌡️',
+        iconBg: '#fce4ec',
+        type: 'critical',
+        typeBadge: 'badge-critical',
+        typeLabel: '🌡️ Sıcaklık Alarmı',
+        title: 'Gece Donu Riski: -2°C Bekleniyor!',
+        affectedCells: ['A3', 'B3', 'C3', 'D3', 'E3'],
+        aiMessage: `Meteoroloji verileri kritik eşiği geçti. <strong>Bu gece 03:00-06:00</strong> arasında sıcaklık -2°C'ye düşmesi öngörülüyor. Buğday çiçeklenme döneminde ve don, çiçek tozlarını ve genç başakları anında öldürür. Gecenin serin başlangıcı 4 saat sonra.`,
+        chips: [
+          { label: 'Gece: -2°C', cls: 'chip-red chip-pulse' },
+          { label: 'Çiçeklenme Dönemi', cls: 'chip-orange' },
+          { label: '4 Saat Kaldı', cls: 'chip-red' },
+          { label: 'Rüzgar: Zayıf', cls: 'chip-blue' },
+        ],
+        sensors: [
+          { icon: '🌡️', label: 'Hava Sıcaklığı', value: '4°C', pct: 20, color: '#42a5f5' },
+          { icon: '❄️', label: 'Gece Tahmini', value: '-2°C', pct: 5, color: '#1565c0' },
+          { icon: '💨', label: 'Rüzgar Hızı', value: '3km/h', pct: 10, color: '#26c6da' },
+          { icon: '🌫️', label: 'Nem', value: '%88', pct: 88, color: '#ef5350' },
+        ],
+        options: [
+          { emoji: '🚿', label: 'Yağmurlama Sistemi Çalıştır', desc: 'Su buharlaşma ısısı bitkileri korur.', correct: true },
+          { emoji: '🔥', label: 'Isıtıcı Yakıt Yak', desc: 'Tarla kenarına ısıtıcı kur.', correct: false },
+          { emoji: '🛡️', label: 'Örtü Gerdirme', desc: 'Tarlayı özel örtü ile kapat.', correct: false },
+          { emoji: '😴', label: 'Bekle, Sabah Görürüz', desc: 'Tahmin yanılıyor olabilir.', correct: false },
+        ],
+        correctIndex: 0,
+        effects: {
+          correct: { health: +5, water: -15, fertilizer: 0, score: 100, label: 'Don zararı önlendi!' },
+          wrong_1: { health: +3, water: 0, fertilizer: 0, score: 60, label: 'Kısmen etkili' },
+          wrong_2: { health: +2, water: 0, fertilizer: 0, score: 50, label: 'Pahalı ama etkili' },
+          wrong_3: { health: -25, water: 0, fertilizer: 0, score: 0, label: 'Hasat felaketi!' },
+        },
+        explanation: {
+          correct: '✅ Profesyonel çözüm! Yağmurlama sistemi donma noktasında su serbest bırakır ve su-buz dönüşümü (0°C\'de) gizli ısı açığa çıkararak çiçekleri 0°C civarında tutar.',
+          wrong_1: '⚠️ İşe yarar ama sınırlı! Yakıt ısıtıcı küçük alanda koruma sağlar, büyük tarla için yetersizdir ve maliyeti yüksektir.',
+          wrong_2: '⚠️ Kısmen doğru! Örtü bölgesel koruma sağlar ama büyük tarlalarda kurulumu 4 saat içinde tamamlamak zordur. Örtü perforatif olmalı.',
+          wrong_3: '❌ Felaket! Çiçeklenme döneminde -2°C don, tüm çiçek tozlarını öldürür. Bu, mevcut yılın hasat veriminde %80\'e varan kayıp demektir.',
+        },
+        lesson: '"Dondan koruma sulaması" (anti-frost irrigation) profesyonel çiftçilerin kritik silahıdır. Su 0°C\'de katı hale geçerken büyük miktarda ısı açığa çıkarır (80 cal/g). Bu ısı bitki dokusunu donmaktan korur. Çiçeklenme dönemi donlara karşı en hassas dönemdir.',
+      },
+      {
+        id: 5,
+        season: 2,
+        icon: '🍄',
+        iconBg: '#e8f5e9',
+        type: 'warning',
+        typeBadge: 'badge-warning',
+        typeLabel: '⚠️ Hastalık Alarmı',
+        title: 'Buğday Pası (Rust) Erken Tespiti',
+        affectedCells: ['C3', 'C4', 'D4'],
+        aiMessage: `Hiperspektral kamera analizi: <strong>C3, C4, D4 bloklarında</strong> yaprak yüzeyinde pas sporu imzası tespit edildi. Yoğunluk henüz düşük (%5 yaprak alanı). Sıcaklık ve nem kombinasyonu pas yayılımı için ideal koşullar. Erken müdahale şart!`,
+        chips: [
+          { label: 'Pas Sporu: %5', cls: 'chip-orange chip-pulse' },
+          { label: 'Nem: %75', cls: 'chip-orange' },
+          { label: 'Sıcaklık: 18°C', cls: 'chip-blue' },
+          { label: 'Rüzgar: Orta', cls: 'chip-red' },
+        ],
+        sensors: [
+          { icon: '🍄', label: 'Pas Sporları', value: 'Düşük-Orta', pct: 30, color: '#ff7043' },
+          { icon: '💧', label: 'Yaprak Islağı', value: '9 saat', pct: 75, color: '#ef5350' },
+          { icon: '🌡️', label: 'Sıcaklık', value: '18°C', pct: 55, color: '#ffb300' },
+          { icon: '🌬️', label: 'Rüzgar', value: '18km/h', pct: 45, color: '#42a5f5' },
+        ],
+        options: [
+          { emoji: '💊', label: 'Fungusit Uygula', desc: 'Propikonazol bazlı erken müdahale.', correct: true },
+          { emoji: '⏳', label: 'Yayılsın, Sonra İlaçla', desc: '%5 düşük, yüksek olunca müdahale et.', correct: false },
+          { emoji: '✂️', label: 'Etkilenen Yaprakları Temizle', desc: 'Sporları temizle, el ile uzaklaştır.', correct: false },
+          { emoji: '💧', label: 'Yoğun Sulama Yap', desc: 'Su sporları yıkar ve öldürür.', correct: false },
+        ],
+        correctIndex: 0,
+        effects: {
+          correct: { health: +6, water: 0, fertilizer: 0, score: 100, label: 'Hastalık durduruldu!' },
+          wrong_1: { health: -20, water: 0, fertilizer: 0, score: 0, label: 'Pas %60\'a ulaştı!' },
+          wrong_2: { health: -8, water: 0, fertilizer: 0, score: 30, label: 'Yayıldı ama az' },
+          wrong_3: { health: -15, water: -10, fertilizer: 0, score: 0, label: 'Sulama yaydı!' },
+        },
+        explanation: {
+          correct: '✅ Mükemmel! Erken fungusit uygulaması pas hastalığının en etkili tedavisidir. %5 enfeksiyonda müdahale ile %100 hastalık eliminasyonu mümkündür.',
+          wrong_1: '❌ Yanlış strateji! Pas sporları 3 günde iki katına çıkar. %5\'ten %60\'a ulaşmak sadece 10 gün sürer. Erken müdahale altın kuraldır.',
+          wrong_2: '⚠️ Etkisi sınırlı! El temizliği küçük bahçeler için geçerlidir. Tarla ölçeğinde sporları elle temizlemek imkânsız ve sporun yayılmasına neden olur.',
+          wrong_3: '❌ Tam tersi! Yaprak üzerindeki nem ve su, pas sporlarının çimlenmesini ve yayılımını hızlandırır. Fungal hastalıklarda sulama azaltılmalı, hava sirkülasyonu artırılmalıdır.',
+        },
+        lesson: '"Pas hastalıkları" (wheat rust) dünya genelinde buğday verimini tehdit eden en önemli fungal hastalıklardır. Spor yayılımı geometrik ilerlir. Erken fungusit uygulaması "eğri altındaki alan"ı küçülterek ekonomik kaybı önler. "Görünce ilaçla" prensibi büyük çiftçilerin sırrıdır.',
+      },
+      {
+        id: 6,
+        season: 3,
+        icon: '🌊',
+        iconBg: '#e3f2fd',
+        type: 'info',
+        typeBadge: 'badge-info',
+        typeLabel: '💧 Su Yönetimi',
+        title: 'Su Rezervi Kritik — Yağmur Yok',
+        affectedCells: ['A5', 'C5', 'E5'],
+        aiMessage: `Su deposu %20\'ye düştü (16L kaldı). 10 günlük meteoroloji tahmini: yağış beklenmiyor. Tarlada 3 kritik sulama noktası daha var. <strong>Su optimizasyonu</strong> gerekiyor. Damla sulama sistemi aktif; hangi bloklara öncelik verilmeli?`,
+        chips: [
+          { label: 'Su: %20 (16L)', cls: 'chip-red chip-pulse' },
+          { label: 'Yağış: 10 gün yok', cls: 'chip-orange' },
+          { label: '3 Sulama Noktası', cls: 'chip-blue' },
+          { label: 'Sıcaklık: 32°C', cls: 'chip-red' },
+        ],
+        sensors: [
+          { icon: '💧', label: 'Su Deposu', value: '16L', pct: 20, color: '#ef5350' },
+          { icon: '🌡️', label: 'Buharlaşma', value: '8mm/gün', pct: 85, color: '#ff7043' },
+          { icon: '☀️', label: 'Güneş', value: 'Tam', pct: 100, color: '#ffb300' },
+          { icon: '🌿', label: 'Genel Nem', value: '%22', pct: 22, color: '#ef5350' },
+        ],
+        options: [
+          { emoji: '🎯', label: 'Damla Sulama — Kök Hedef', desc: 'Sadece kök bölgesine, su tasarruflu.', correct: true },
+          { emoji: '🚿', label: 'Genel Yağmurlama', desc: 'Tüm tarlaya eşit su dağıt.', correct: false },
+          { emoji: '🌑', label: 'Gece Sulaması Yap', desc: 'Gece sulaması daha verimlidir.', correct: false },
+          { emoji: '💡', label: 'Sulamayı Durdur', desc: 'Suyu biriktir, yağmur gelene bekle.', correct: false },
+        ],
+        correctIndex: 0,
+        effects: {
+          correct: { health: +4, water: -8, fertilizer: 0, score: 100, label: 'Su %50 tasarruf edildi!' },
+          wrong_1: { health: +2, water: -16, fertilizer: 0, score: 20, label: 'Depo bitti!' },
+          wrong_2: { health: +5, water: -10, fertilizer: 0, score: 70, label: 'İyi ama yeterince tasarruflu değil' },
+          wrong_3: { health: -18, water: 0, fertilizer: 0, score: 0, label: 'Bitkiler kurudu' },
+        },
+        explanation: {
+          correct: '✅ Sürdürülebilir karar! Damla sulama direkt kök bölgesini hedefler, buharlaşma kaybını %60 azaltır ve kısıtlı su ile maksimum etki sağlar.',
+          wrong_1: '❌ Su israfı! Yağmurlama yüzeysel ıslatır, %40-60\'ı buharlaşır. Kısıtlı su kaynağınla 1-2 sulamadan sonra depo tamamen tükenir.',
+          wrong_2: '⚠️ Doğru strateji ama eksik! Gece sulaması buharlaşmayı azaltır ancak aynı zamanda fungal hastalık riskini artırır. Damla sulamayla birleştirilirse ideal.',
+          wrong_3: '❌ Yanlış! 32°C sıcaklıkta susuzluk stresi geri döndürülemez hale gelir. Bitki 2-3 gün içinde kurur. Kısıtlı da olsa sulama zorunludur.',
+        },
+        lesson: '"Damla sulama" modern tarımın en önemli teknolojilerinden biridir. Geleneksel yağmurlama sistemlerine kıyasla %30-50 su tasarrufu sağlar. Su stresi dönemlerinde kaynağı kök bölgesine yönlendirmek verimliliği korurken minimum kaynak kullanımını garanti eder.',
+      },
+      {
+        id: 7,
+        season: 3,
+        icon: '🌪️',
+        iconBg: '#f3e5f5',
+        type: 'critical',
+        typeBadge: 'badge-critical',
+        typeLabel: '🌪️ Hava Uyarısı',
+        title: 'Fırtına Önce: Hasat Kararı!',
+        affectedCells: ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'],
+        aiMessage: `48 saat sonra kategori-2 fırtına bekleniyor. Buğdayın olgunluk oranı <strong>%85</strong> — ideal hasat %90-95. Erken hasat %5-8 verim kaybı demek. Ama fırtına olursa tüm ürün yerinde yatabilir. Risk hesabı yapman lazım!`,
+        chips: [
+          { label: 'Fırtına: 48s', cls: 'chip-red chip-pulse' },
+          { label: 'Olgunluk: %85', cls: 'chip-orange' },
+          { label: 'Nem: Yüksek', cls: 'chip-blue' },
+          { label: 'Risk: Kritik', cls: 'chip-red' },
+        ],
+        sensors: [
+          { icon: '🌾', label: 'Dane Nemi', value: '%22', pct: 75, color: '#ff7043' },
+          { icon: '🌡️', label: 'Olgunluk', value: '%85', pct: 85, color: '#ffb300' },
+          { icon: '🌪️', label: 'Fırtına İhtimali', value: '%90', pct: 90, color: '#ef5350' },
+          { icon: '💨', label: 'Rüzgar Tahmini', value: '85km/h', pct: 85, color: '#ab47bc' },
+        ],
+        options: [
+          { emoji: '⚡', label: 'Hemen Hasat Et', desc: '%85 olgunlukta erken hasat yap.', correct: true },
+          { emoji: '🎰', label: 'Bekle, Tam Olgunluğu At', desc: '2 gün bekle, %95 olgunlukta hasat.', correct: false },
+          { emoji: '🛡️', label: 'Tarlayı Destekle, Bekle', desc: 'Bitkileri kazıkla destekle, rüzgara karşı.', correct: false },
+          { emoji: '🤷', label: 'Fırtına Geçsin, Sonra Hasat', desc: 'Fırtınadan sonra devrilenleri topla.', correct: false },
+        ],
+        correctIndex: 0,
+        effects: {
+          correct: { health: +5, water: 0, fertilizer: 0, score: 100, label: 'Güvenli hasat! +5 bonus' },
+          wrong_1: { health: -30, water: 0, fertilizer: 0, score: 0, label: 'Fırtına tüm ürünü devirdi!' },
+          wrong_2: { health: -15, water: -5, fertilizer: 0, score: 20, label: 'Kısmen işe yaradı' },
+          wrong_3: { health: -22, water: 0, fertilizer: 0, score: 0, label: 'Ürünün %40\'ı mahvoldu' },
+        },
+        explanation: {
+          correct: '✅ Risk yönetimi ustası! %85 olgunlukta hasat %5-8 verim kaybı demek ama fırtına riskine karşı %100 kayıptan çok daha iyi. Sigortacılık mantığı!',
+          wrong_1: '❌ Kumar kaybı! %90 fırtına ihtimaliyle beklemek makul değil. 85km/h rüzgar olgun buğdayı tamamen deviren en tehlikeli hava olaylarından biridir.',
+          wrong_2: '⚠️ Naif iyimserlik! Kazık desteği amatör bahçe için çalışır. Tarla ölçeğinde 85km/h rüzgara karşı kazık sistemi işe yaramaz.',
+          wrong_3: '❌ Pasif tutum felaketi! Yerde kalan buğday nem emer, çürür ve biçerdöver edemez hale gelir. Fırtına sonrası hasat kaybı genellikle %40-60\'a ulaşır.',
+        },
+        lesson: '"Beklenen kayıp analizi" çiftçilikte kritik karar aracıdır: (Erken hasat kaybı) vs (Fırtına olasılığı × Fırtına kaybı). 48 saatte %90 ihtimalle gelen fırtına için: Bekleme kaybı = 0.9 × 100 = 90 puan. Erken hasat kaybı = 8 puan. Matematik erken hasadı emreder!',
+      },
+      {
+        id: 8,
+        season: 4,
+        icon: '📊',
+        iconBg: '#e8f5e9',
+        type: 'success',
+        typeBadge: 'badge-success',
+        typeLabel: '✅ Son Senaryo',
+        title: 'Hasat Sonu: Toprak Hazırlığı',
+        affectedCells: ['B4', 'C4', 'D4', 'E4'],
+        aiMessage: `Bu sezon tamamlandı, sıradaki sezon için toprak hazırlığı zamanı! Sensörler: <strong>Toprak pH 5.8</strong> — biraz asidik (ideal: 6.2-7.0). Organik madde %1.2 — düşük (ideal: %3+). Gelecek sezon için en doğru hazırlık hangisi?`,
+        chips: [
+          { label: 'pH: 5.8 (Asidik)', cls: 'chip-orange chip-pulse' },
+          { label: 'Organik: %1.2', cls: 'chip-orange' },
+          { label: 'Hava: Serin', cls: 'chip-blue' },
+          { label: 'Toprak: Kuru', cls: 'chip-green' },
+        ],
+        sensors: [
+          { icon: '⚗️', label: 'Toprak pH', value: '5.8', pct: 40, color: '#ff7043' },
+          { icon: '🌿', label: 'Organik Madde', value: '%1.2', pct: 24, color: '#ff7043' },
+          { icon: '🦠', label: 'Mikrop Aktivitesi', value: 'Düşük', pct: 30, color: '#ffb300' },
+          { icon: '🌡️', label: 'Toprak Sıcaklığı', value: '12°C', pct: 40, color: '#42a5f5' },
+        ],
+        options: [
+          { emoji: '🪨', label: 'Kireç + Kompost', desc: 'pH düzeltme ve organik madde artışı.', correct: true },
+          { emoji: '💥', label: 'Kimyasal Gübre Yığ', desc: 'Gelecek sezon için bol kimyasal gübre at.', correct: false },
+          { emoji: '💧', label: 'Tarlayı Bol Sula', desc: 'Su ile pH kendiliğinden düzelir.', correct: false },
+          { emoji: '🌾', label: 'Bir Şey Yapma', desc: 'Toprak dinlensin, kendisi düzelir.', correct: false },
+        ],
+        correctIndex: 0,
+        effects: {
+          correct: { health: +10, water: -5, fertilizer: -5, score: 100, label: 'Mükemmel toprak hazırlığı!' },
+          wrong_1: { health: -5, water: 0, fertilizer: -15, score: 10, label: 'Toprak tuzlandı' },
+          wrong_2: { health: -3, water: -15, fertilizer: 0, score: 20, label: 'pH değişmedi' },
+          wrong_3: { health: 0, water: 0, fertilizer: 0, score: 30, label: 'Kısmen doğru' },
+        },
+        explanation: {
+          correct: '✅ Sürdürülebilir tarım! Kireç pH\'ı yükseltir (bazik etki), kompost organik maddeyi artırır ve toprak mikrobiomunu canlandırır. İki uygulamanın sinerjisi mükemmeldir.',
+          wrong_1: '❌ Toprak zehirleme! pH 5.8 toprakta fazla kimyasal gübre besin tutamaz, birikir ve tuzlanmaya yol açar. Önce pH, sonra beslenme!',
+          wrong_2: '❌ Yanlış! Su pH\'ı değiştirmez — en fazla geçici seyreltme yapar. Asidik toprak için kireç (kalsiyum karbonat) gereklidir.',
+          wrong_3: '⚠️ Kısmen! Toprak dinlenmesi (nadas) faydalıdır ama asidik toprak kendi kendine iyileşmez. Aktif müdahale şarttır.',
+        },
+        lesson: 'Toprak pH\'ı tarımın "temel taşı"dır. pH 5.8\'de bitkiler besinlerin %40\'ını alamaz — gübre harcarsın ama bitki yiyemez! Kireç uygulaması ile pH\'ı 6.5\'e çıkarmak; tüm gübre, su ve tohum yatırımını 2-3 kat verimli hale getirir.',
+      },
+    ];
 
-// ═══════════════════════════════════════════════
-//  SCENARIOS
-// ═══════════════════════════════════════════════
-const scenarios = [
-  {
-    id: 1,
-    season: 0,
-    icon: '💧',
-    iconBg: '#e3f2fd',
-    type: 'critical',
-    typeBadge: 'badge-critical',
-    typeLabel: '🚨 Kritik Uyarı',
-    title: 'Toprak Nemi Tehlikeli Düşüyor!',
-    aiMessage: `Sensör verilerini inceledim. <strong>D3, D4, E3 bloklarında</strong> toprak nemi %18'in altına düştü — bu buğday için kritik eşik! Son 48 saatte yağış yok, sıcaklık 34°C. Bitkiler susuzluk stresine giriyor. Klorofil sensörü de sararmayı tespit etmeye başladı.`,
-    chips: [
-      {label:'Nem: %18', cls:'chip-red chip-pulse'},
-      {label:'Sıcaklık: 34°C', cls:'chip-orange'},
-      {label:'Yağış: 0mm/48h', cls:'chip-blue'},
-      {label:'Klorofil: ⬇️', cls:'chip-orange'},
-    ],
-    sensors: [
-      {icon:'💧',label:'Toprak Nemi',value:'%18',pct:18,color:'#ef5350'},
-      {icon:'🌡️',label:'Sıcaklık',value:'34°C',pct:80,color:'#ff7043'},
-      {icon:'☁️',label:'Hava Nemi',value:'%41',pct:41,color:'#42a5f5'},
-      {icon:'🌬️',label:'Rüzgar',value:'12km/h',pct:30,color:'#26c6da'},
-    ],
-    options: [
-      {emoji:'🚿',label:'Hemen Sulama Yap',desc:'Tüm tarlaya 20L sulama sistemi çalıştır.',correct:true},
-      {emoji:'⏳',label:'Yarın Sula',desc:'Yarın hava biraz serin olacak, bekle.',correct:false},
-      {emoji:'🧪',label:'Gübre Uygula',desc:'Besin eksikliği var, gübre ile çöz.',correct:false},
-      {emoji:'🔍',label:'Sadece İzle',desc:'Sensör yanılıyor olabilir, kontrol et.',correct:false},
-    ],
-    correctIndex: 0,
-    effects: {
-      correct:   {health:+5,  water:-20, fertilizer:0,  score:100, label:'Su -20L'},
-      wrong_1:   {health:-15, water:0,   fertilizer:0,  score:0,   label:'Sağlık -15'},
-      wrong_2:   {health:-12, water:0,   fertilizer:-8, score:0,   label:'Sağlık -12, Gübre -8'},
-      wrong_3:   {health:-8,  water:0,   fertilizer:0,  score:20,  label:'Sağlık -8'},
-    },
-    explanation: {
-      correct:   '✅ Mükemmel! Toprak nemi %18 kritik sınırın altındayken hızlı müdahale zorunluydu. Erken sulama sayesinde bitkiler strese girmedi ve verim korundu.',
-      wrong_1:   '❌ Yanlış karar! Susuzluk stresindeki bitki 24 saat içinde telafi edilemez zarar görür. Buğdayda her 1 gün gecikmede %8-12 verim kaybı oluşur.',
-      wrong_2:   '❌ Hata! Su eksikliğinde gübre besin taşıyamaz, aksine tuzluluk stresini artırır. Önce su, sonra beslenme!',
-      wrong_3:   '❌ Dikkat! Sensör verileri 3 farklı ölçüm noktasının ortalamasıdır — sapma ihtimali düşük. Şüphe durumunda saha kontrolü gerekir ama acil aksiyonu geciktirmemelisin.',
-    },
-    lesson: '"Su stresi" buğdayda en kritik verim kaynaklarından biridir. Toprak nemi %20 altına düştüğünde bitkiler stoma kapatma refleksi gösterir ve fotosentez %40\'a kadar yavaşlar. Doğru zamanlı sulama, gübreden 3 kat daha etkilidir.',
-  },
-  {
-    id: 2,
-    season: 1,
-    icon: '🦗',
-    iconBg: '#fce4ec',
-    type: 'critical',
-    typeBadge: 'badge-critical',
-    typeLabel: '🚨 Zararlı Tespiti',
-    title: 'Yaprak Biti Saldırısı Başladı!',
-    aiMessage: `Görsel sensör ve UV kamera analizi: <strong>A1, B1, B2 bloklarında</strong> yaprak biti kolonisi tespit edildi. Yoğunluk: 80 birey/cm² — ekonomik zarar eşiği aşıldı. Eğer 3 gün içinde müdahale edilmezse tüm tarlaya yayılabilir. Doğal avcı popülasyonu düşük.`,
-    chips: [
-      {label:'Yoğunluk: 80/cm²', cls:'chip-red chip-pulse'},
-      {label:'3 Blok Etkilendi', cls:'chip-orange'},
-      {label:'Hava: Nemli %72', cls:'chip-blue'},
-      {label:'Yayılım: Hızlı', cls:'chip-red'},
-    ],
-    sensors: [
-      {icon:'🦗',label:'Zararlı Yoğunluğu',value:'Yüksek',pct:80,color:'#ef5350'},
-      {icon:'🌿',label:'Yaprak Rengi',value:'Sarı-Yeşil',pct:55,color:'#ffb300'},
-      {icon:'💧',label:'Hava Nemi',value:'%72',pct:72,color:'#42a5f5'},
-      {icon:'🌡️',label:'Sıcaklık',value:'22°C',pct:45,color:'#26c6da'},
-    ],
-    options: [
-      {emoji:'🧴',label:'Biyolojik İlaç Uygula',desc:'Hedefli biyopestisit, sadece etkilenen bloklara.',correct:true},
-      {emoji:'💥',label:'Tüm Tarlayı İlaçla',desc:'Kimyasal ilaç ile tüm alana uygula.',correct:false},
-      {emoji:'🐞',label:'Uğur Böceği Sal',desc:'Doğal düşman olan uğur böceği bırak.',correct:false},
-      {emoji:'✂️',label:'Etkilenen Bitkileri Kes',desc:'Kolonili bitkileri kökten kes, yayılmasın.',correct:false},
-    ],
-    correctIndex: 0,
-    effects: {
-      correct:   {health:+3,  water:0,  fertilizer:0,  score:100, label:'Zararlı engellendi'},
-      wrong_1:   {health:-8,  water:0,  fertilizer:0,  score:20,  label:'Faydalı böcekler öldü'},
-      wrong_2:   {health:-5,  water:0,  fertilizer:0,  score:40,  label:'Gecikmiş çözüm'},
-      wrong_3:   {health:-20, water:0,  fertilizer:0,  score:0,   label:'Verim kaybı büyük'},
-    },
-    explanation: {
-      correct:   '✅ Doğru! Biyolojik pestisit hedefli çözümdür — ekosisteme minimum zarar verir, hızlı etkilidir ve direnç geliştirme riski düşüktür.',
-      wrong_1:   '⚠️ Kısmen işe yarar ama fazla kimyasal: faydalı böcekleri, arıları öldürür ve toprağa kalıcı zarar verir. Ayrıca bit direnci gelişebilir.',
-      wrong_2:   '⚠️ İyi düşünce ama yavaş! Uğur böceğinin yeterli popülasyona ulaşması 2-3 hafta sürer, bu sürede bit tüm tarlaya yayılır.',
-      wrong_3:   '❌ Yanlış! Kolon geniş alana yayılmış durumda, kesmek hem verimi hem sağlıklı dokuyu yok eder. Kimyasal/biyolojik müdahale zorunludur.',
-    },
-    lesson: 'Entegre zararlı yönetimi (IPM) önce biyolojik, sonra kimyasal çözümü öngörür. Ekonomik zarar eşiği aşıldığında hedefe özgü biyopestisit kullanımı hem çevre dostu hem de etkilidir. Kimyasal ilaçlar son çare olarak kullanılmalıdır.',
-  },
-  {
-    id: 3,
-    season: 1,
-    icon: '🧪',
-    iconBg: '#fff8e1',
-    type: 'warning',
-    typeBadge: 'badge-warning',
-    typeLabel: '⚠️ Toprak Analizi',
-    title: 'Azot Eksikliği Tespit Edildi',
-    aiMessage: `Toprak elektrokimyasal sensörleri: <strong>Azot seviyesi kritik sınıra yakın</strong> — 18 ppm (önerilen: 25-40 ppm). Yaprakların alt tarafında sararma başlangıcı görülüyor. Bitki büyümesi yavaşladı. 10 gün içinde müdahale edilmezse verim %25-30 düşebilir.`,
-    chips: [
-      {label:'N: 18ppm (düşük)', cls:'chip-orange chip-pulse'},
-      {label:'Yaprak Sarı', cls:'chip-orange'},
-      {label:'Büyüme: Yavaş', cls:'chip-red'},
-      {label:'pH: 6.8 (normal)', cls:'chip-green'},
-    ],
-    sensors: [
-      {icon:'🧪',label:'Azot (N)',value:'18ppm',pct:35,color:'#ff7043'},
-      {icon:'🪨',label:'Fosfor (P)',value:'38ppm',pct:75,color:'#66bb6a'},
-      {icon:'⚗️',label:'Potasyum (K)',value:'42ppm',pct:82,color:'#42a5f5'},
-      {icon:'🌡️',label:'Toprak pH',value:'6.8',pct:68,color:'#26c6da'},
-    ],
-    options: [
-      {emoji:'🌱',label:'Üre Gübresi Uygula',desc:'%46 N içerikli üre, 15 kg/dönüm sulama ile.',correct:true},
-      {emoji:'💧',label:'Daha Fazla Sula',desc:'Su ile azot sorunu çözülür.',correct:false},
-      {emoji:'🔥',label:'Kompost Ekle',desc:'Organik kompost toprak zenginleştirir.',correct:false},
-      {emoji:'⏭️',label:'Hasat Zamanı Bekle',desc:'Hafif eksiklik, kendiliğinden düzelir.',correct:false},
-    ],
-    correctIndex: 0,
-    effects: {
-      correct:   {health:+8,  water:-5, fertilizer:-15, score:100, label:'Azot giderildi, Sağlık +8'},
-      wrong_1:   {health:-10, water:-15,fertilizer:0,   score:0,   label:'Azot hâlâ eksik, Sağlık -10'},
-      wrong_2:   {health:+2,  water:0,  fertilizer:-10, score:40,  label:'Gecikmiş çözüm'},
-      wrong_3:   {health:-18, water:0,  fertilizer:0,   score:0,   label:'Kalıcı verim kaybı'},
-    },
-    explanation: {
-      correct:   '✅ Harika! Üre, azot eksikliğinin en hızlı çözümüdür. Sulamayla birlikte uygulandığında 5-7 günde etki gösterir ve yaprak sararması durur.',
-      wrong_1:   '❌ Yanlış! Su azot taşıyıcısıdır ama kaynağı değil. Fazla sulama toprağı yıkar, mevcut azotu da bitkiden uzaklaştırır.',
-      wrong_2:   '⚠️ Uzun vadede iyi ama yavaş! Kompostun azota dönüşmesi 4-8 hafta alır. Acil eksiklikte üre çok daha hızlı etkilidir.',
-      wrong_3:   '❌ Hata! Azot eksikliği kendiliğinden iyileşmez. Her geçen gün bitkinin protein sentezi durur ve telafi edilemez verim kaybı oluşur.',
-    },
-    lesson: 'Azot (N), bitkinin yaprak yeşilliğini (klorofil) ve protein sentezini sağlayan en kritik besindir. Eksikliği önce alt yapraklarda sararma ile kendini belli eder. Üre (%46 N) hızlı etki gösteren en yaygın takviyedir. Uygulamayı sulamayla birleştirmek çok önemlidir.',
-  },
-  {
-    id: 4,
-    season: 2,
-    icon: '🌡️',
-    iconBg: '#fce4ec',
-    type: 'critical',
-    typeBadge: 'badge-critical',
-    typeLabel: '🌡️ Sıcaklık Alarmı',
-    title: 'Gece Donu Riski: -2°C Bekleniyor!',
-    aiMessage: `Meteoroloji verileri kritik eşiği geçti. <strong>Bu gece 03:00-06:00</strong> arasında sıcaklık -2°C'ye düşmesi öngörülüyor. Buğday çiçeklenme döneminde ve don, çiçek tozlarını ve genç başakları anında öldürür. Gecenin serin başlangıcı 4 saat sonra.`,
-    chips: [
-      {label:'Gece: -2°C', cls:'chip-red chip-pulse'},
-      {label:'Çiçeklenme Dönemi', cls:'chip-orange'},
-      {label:'4 Saat Kaldı', cls:'chip-red'},
-      {label:'Rüzgar: Zayıf', cls:'chip-blue'},
-    ],
-    sensors: [
-      {icon:'🌡️',label:'Hava Sıcaklığı',value:'4°C',pct:20,color:'#42a5f5'},
-      {icon:'❄️',label:'Gece Tahmini',value:'-2°C',pct:5,color:'#1565c0'},
-      {icon:'💨',label:'Rüzgar Hızı',value:'3km/h',pct:10,color:'#26c6da'},
-      {icon:'🌫️',label:'Nem',value:'%88',pct:88,color:'#ef5350'},
-    ],
-    options: [
-      {emoji:'🚿',label:'Yağmurlama Sistemi Çalıştır',desc:'Su buharlaşma ısısı bitkileri korur.',correct:true},
-      {emoji:'🔥',label:'Isıtıcı Yakıt Yak',desc:'Tarla kenarına ısıtıcı kur.',correct:false},
-      {emoji:'🛡️',label:'Örtü Gerdirme',desc:'Tarlayı özel örtü ile kapat.',correct:false},
-      {emoji:'😴',label:'Bekle, Sabah Görürüz',desc:'Tahmin yanılıyor olabilir.',correct:false},
-    ],
-    correctIndex: 0,
-    effects: {
-      correct:   {health:+5,  water:-15,fertilizer:0,  score:100, label:'Don zararı önlendi!'},
-      wrong_1:   {health:+3,  water:0,  fertilizer:0,  score:60,  label:'Kısmen etkili'},
-      wrong_2:   {health:+2,  water:0,  fertilizer:0,  score:50,  label:'Pahalı ama etkili'},
-      wrong_3:   {health:-25, water:0,  fertilizer:0,  score:0,   label:'Hasat felaketi!'},
-    },
-    explanation: {
-      correct:   '✅ Profesyonel çözüm! Yağmurlama sistemi donma noktasında su serbest bırakır ve su-buz dönüşümü (0°C\'de) gizli ısı açığa çıkararak çiçekleri 0°C civarında tutar.',
-      wrong_1:   '⚠️ İşe yarar ama sınırlı! Yakıt ısıtıcı küçük alanda koruma sağlar, büyük tarla için yetersizdir ve maliyeti yüksektir.',
-      wrong_2:   '⚠️ Kısmen doğru! Örtü bölgesel koruma sağlar ama büyük tarlalarda kurulumu 4 saat içinde tamamlamak zordur. Örtü perforatif olmalı.',
-      wrong_3:   '❌ Felaket! Çiçeklenme döneminde -2°C don, tüm çiçek tozlarını öldürür. Bu, mevcut yılın hasat veriminde %80\'e varan kayıp demektir.',
-    },
-    lesson: '"Dondan koruma sulaması" (anti-frost irrigation) profesyonel çiftçilerin kritik silahıdır. Su 0°C\'de katı hale geçerken büyük miktarda ısı açığa çıkarır (80 cal/g). Bu ısı bitki dokusunu donmaktan korur. Çiçeklenme dönemi donlara karşı en hassas dönemdir.',
-  },
-  {
-    id: 5,
-    season: 2,
-    icon: '🍄',
-    iconBg: '#e8f5e9',
-    type: 'warning',
-    typeBadge: 'badge-warning',
-    typeLabel: '⚠️ Hastalık Alarmı',
-    title: 'Buğday Pası (Rust) Erken Tespiti',
-    aiMessage: `Hiperspektral kamera analizi: <strong>C3, C4, D4 bloklarında</strong> yaprak yüzeyinde pas sporu imzası tespit edildi. Yoğunluk henüz düşük (%5 yaprak alanı). Sıcaklık ve nem kombinasyonu pas yayılımı için ideal koşullar. Erken müdahale şart!`,
-    chips: [
-      {label:'Pas Sporu: %5', cls:'chip-orange chip-pulse'},
-      {label:'Nem: %75', cls:'chip-orange'},
-      {label:'Sıcaklık: 18°C', cls:'chip-blue'},
-      {label:'Rüzgar: Orta', cls:'chip-red'},
-    ],
-    sensors: [
-      {icon:'🍄',label:'Pas Sporları',value:'Düşük-Orta',pct:30,color:'#ff7043'},
-      {icon:'💧',label:'Yaprak Islağı',value:'9 saat',pct:75,color:'#ef5350'},
-      {icon:'🌡️',label:'Sıcaklık',value:'18°C',pct:55,color:'#ffb300'},
-      {icon:'🌬️',label:'Rüzgar',value:'18km/h',pct:45,color:'#42a5f5'},
-    ],
-    options: [
-      {emoji:'💊',label:'Fungusit Uygula',desc:'Propikonazol bazlı erken müdahale.',correct:true},
-      {emoji:'⏳',label:'Yayılsın, Sonra İlaçla',desc:'%5 düşük, yüksek olunca müdahale et.',correct:false},
-      {emoji:'✂️',label:'Etkilenen Yaprakları Temizle',desc:'Sporları temizle, el ile uzaklaştır.',correct:false},
-      {emoji:'💧',label:'Yoğun Sulama Yap',desc:'Su sporları yıkar ve öldürür.',correct:false},
-    ],
-    correctIndex: 0,
-    effects: {
-      correct:   {health:+6,  water:0,  fertilizer:0,  score:100, label:'Hastalık durduruldu!'},
-      wrong_1:   {health:-20, water:0,  fertilizer:0,  score:0,   label:'Pas %60\'a ulaştı!'},
-      wrong_2:   {health:-8,  water:0,  fertilizer:0,  score:30,  label:'Yayıldı ama az'},
-      wrong_3:   {health:-15, water:-10,fertilizer:0,  score:0,   label:'Sulama yaydı!'},
-    },
-    explanation: {
-      correct:   '✅ Mükemmel! Erken fungusit uygulaması pas hastalığının en etkili tedavisidir. %5 enfeksiyonda müdahale ile %100 hastalık eliminasyonu mümkündür.',
-      wrong_1:   '❌ Yanlış strateji! Pas sporları 3 günde iki katına çıkar. %5\'ten %60\'a ulaşmak sadece 10 gün sürer. Erken müdahale altın kuraldır.',
-      wrong_2:   '⚠️ Etkisi sınırlı! El temizliği küçük bahçeler için geçerlidir. Tarla ölçeğinde sporları elle temizlemek imkânsız ve sporun yayılmasına neden olur.',
-      wrong_3:   '❌ Tam tersi! Yaprak üzerindeki nem ve su, pas sporlarının çimlenmesini ve yayılımını hızlandırır. Fungal hastalıklarda sulama azaltılmalı, hava sirkülasyonu artırılmalıdır.',
-    },
-    lesson: '"Pas hastalıkları" (wheat rust) dünya genelinde buğday verimini tehdit eden en önemli fungal hastalıklardır. Spor yayılımı geometrik ilerlir. Erken fungusit uygulaması "eğri altındaki alan"ı küçülterek ekonomik kaybı önler. "Görünce ilaçla" prensibi büyük çiftçilerin sırrıdır.',
-  },
-  {
-    id: 6,
-    season: 3,
-    icon: '🌊',
-    iconBg: '#e3f2fd',
-    type: 'info',
-    typeBadge: 'badge-info',
-    typeLabel: '💧 Su Yönetimi',
-    title: 'Su Rezervi Kritik — Yağmur Yok',
-    aiMessage: `Su deposu %20\'ye düştü (16L kaldı). 10 günlük meteoroloji tahmini: yağış beklenmiyor. Tarlada 3 kritik sulama noktası daha var. <strong>Su optimizasyonu</strong> gerekiyor. Damla sulama sistemi aktif; hangi bloklara öncelik verilmeli?`,
-    chips: [
-      {label:'Su: %20 (16L)', cls:'chip-red chip-pulse'},
-      {label:'Yağış: 10 gün yok', cls:'chip-orange'},
-      {label:'3 Sulama Noktası', cls:'chip-blue'},
-      {label:'Sıcaklık: 32°C', cls:'chip-red'},
-    ],
-    sensors: [
-      {icon:'💧',label:'Su Deposu',value:'16L',pct:20,color:'#ef5350'},
-      {icon:'🌡️',label:'Buharlaşma',value:'8mm/gün',pct:85,color:'#ff7043'},
-      {icon:'☀️',label:'Güneş',value:'Tam',pct:100,color:'#ffb300'},
-      {icon:'🌿',label:'Genel Nem',value:'%22',pct:22,color:'#ef5350'},
-    ],
-    options: [
-      {emoji:'🎯',label:'Damla Sulama — Kök Hedef',desc:'Sadece kök bölgesine, su tasarruflu.',correct:true},
-      {emoji:'🚿',label:'Genel Yağmurlama',desc:'Tüm tarlaya eşit su dağıt.',correct:false},
-      {emoji:'🌑',label:'Gece Sulaması Yap',desc:'Gece sulaması daha verimlidir.',correct:false},
-      {emoji:'💡',label:'Sulamayı Durdur',desc:'Suyu biriktir, yağmur gelene bekle.',correct:false},
-    ],
-    correctIndex: 0,
-    effects: {
-      correct:   {health:+4,  water:-8, fertilizer:0,  score:100, label:'Su %50 tasarruf edildi!'},
-      wrong_1:   {health:+2,  water:-16,fertilizer:0,  score:20,  label:'Depo bitti!'},
-      wrong_2:   {health:+5,  water:-10,fertilizer:0,  score:70,  label:'İyi ama yeterince tasarruflu değil'},
-      wrong_3:   {health:-18, water:0,  fertilizer:0,  score:0,   label:'Bitkiler kurudu'},
-    },
-    explanation: {
-      correct:   '✅ Sürdürülebilir karar! Damla sulama direkt kök bölgesini hedefler, buharlaşma kaybını %60 azaltır ve kısıtlı su ile maksimum etki sağlar.',
-      wrong_1:   '❌ Su israfı! Yağmurlama yüzeysel ıslatır, %40-60\'ı buharlaşır. Kısıtlı su kaynağınla 1-2 sulamadan sonra depo tamamen tükenir.',
-      wrong_2:   '⚠️ Doğru strateji ama eksik! Gece sulaması buharlaşmayı azaltır ancak aynı zamanda fungal hastalık riskini artırır. Damla sulamayla birleştirilirse ideal.',
-      wrong_3:   '❌ Yanlış! 32°C sıcaklıkta susuzluk stresi geri döndürülemez hale gelir. Bitki 2-3 gün içinde kurur. Kısıtlı da olsa sulama zorunludur.',
-    },
-    lesson: '"Damla sulama" modern tarımın en önemli teknolojilerinden biridir. Geleneksel yağmurlama sistemlerine kıyasla %30-50 su tasarrufu sağlar. Su stresi dönemlerinde kaynağı kök bölgesine yönlendirmek verimliliği korurken minimum kaynak kullanımını garanti eder.',
-  },
-  {
-    id: 7,
-    season: 3,
-    icon: '🌪️',
-    iconBg: '#f3e5f5',
-    type: 'critical',
-    typeBadge: 'badge-critical',
-    typeLabel: '🌪️ Hava Uyarısı',
-    title: 'Fırtına Önce: Hasat Kararı!',
-    aiMessage: `48 saat sonra kategori-2 fırtına bekleniyor. Buğdayın olgunluk oranı <strong>%85</strong> — ideal hasat %90-95. Erken hasat %5-8 verim kaybı demek. Ama fırtına olursa tüm ürün yerinde yatabilir. Risk hesabı yapman lazım!`,
-    chips: [
-      {label:'Fırtına: 48s', cls:'chip-red chip-pulse'},
-      {label:'Olgunluk: %85', cls:'chip-orange'},
-      {label:'Nem: Yüksek', cls:'chip-blue'},
-      {label:'Risk: Kritik', cls:'chip-red'},
-    ],
-    sensors: [
-      {icon:'🌾',label:'Dane Nemi',value:'%22',pct:75,color:'#ff7043'},
-      {icon:'🌡️',label:'Olgunluk',value:'%85',pct:85,color:'#ffb300'},
-      {icon:'🌪️',label:'Fırtına İhtimali',value:'%90',pct:90,color:'#ef5350'},
-      {icon:'💨',label:'Rüzgar Tahmini',value:'85km/h',pct:85,color:'#ab47bc'},
-    ],
-    options: [
-      {emoji:'⚡',label:'Hemen Hasat Et',desc:'%85 olgunlukta erken hasat yap.',correct:true},
-      {emoji:'🎰',label:'Bekle, Tam Olgunluğu At',desc:'2 gün bekle, %95 olgunlukta hasat.',correct:false},
-      {emoji:'🛡️',label:'Tarlayı Destekle, Bekle',desc:'Bitkileri kazıkla destekle, rüzgara karşı.',correct:false},
-      {emoji:'🤷',label:'Fırtına Geçsin, Sonra Hasat',desc:'Fırtınadan sonra devrilenleri topla.',correct:false},
-    ],
-    correctIndex: 0,
-    effects: {
-      correct:   {health:+5,  water:0,  fertilizer:0,  score:100, label:'Güvenli hasat! +5 bonus'},
-      wrong_1:   {health:-30, water:0,  fertilizer:0,  score:0,   label:'Fırtına tüm ürünü devirdi!'},
-      wrong_2:   {health:-15, water:-5, fertilizer:0,  score:20,  label:'Kısmen işe yaradı'},
-      wrong_3:   {health:-22, water:0,  fertilizer:0,  score:0,   label:'Ürünün %40\'ı mahvoldu'},
-    },
-    explanation: {
-      correct:   '✅ Risk yönetimi ustası! %85 olgunlukta hasat %5-8 verim kaybı demek ama fırtına riskine karşı %100 kayıptan çok daha iyi. Sigortacılık mantığı!',
-      wrong_1:   '❌ Kumar kaybı! %90 fırtına ihtimaliyle beklemek makul değil. 85km/h rüzgar olgun buğdayı tamamen deviren en tehlikeli hava olaylarından biridir.',
-      wrong_2:   '⚠️ Naif iyimserlik! Kazık desteği amatör bahçe için çalışır. Tarla ölçeğinde 85km/h rüzgara karşı kazık sistemi işe yaramaz.',
-      wrong_3:   '❌ Pasif tutum felaketi! Yerde kalan buğday nem emer, çürür ve biçerdöver edemez hale gelir. Fırtına sonrası hasat kaybı genellikle %40-60\'a ulaşır.',
-    },
-    lesson: '"Beklenen kayıp analizi" çiftçilikte kritik karar aracıdır: (Erken hasat kaybı) vs (Fırtına olasılığı × Fırtına kaybı). 48 saatte %90 ihtimalle gelen fırtına için: Bekleme kaybı = 0.9 × 100 = 90 puan. Erken hasat kaybı = 8 puan. Matematik erken hasadı emreder!',
-  },
-  {
-    id: 8,
-    season: 4,
-    icon: '📊',
-    iconBg: '#e8f5e9',
-    type: 'success',
-    typeBadge: 'badge-success',
-    typeLabel: '✅ Son Senaryo',
-    title: 'Hasat Sonu: Toprak Hazırlığı',
-    aiMessage: `Bu sezon tamamlandı, sıradaki sezon için toprak hazırlığı zamanı! Sensörler: <strong>Toprak pH 5.8</strong> — biraz asidik (ideal: 6.2-7.0). Organik madde %1.2 — düşük (ideal: %3+). Gelecek sezon için en doğru hazırlık hangisi?`,
-    chips: [
-      {label:'pH: 5.8 (Asidik)', cls:'chip-orange chip-pulse'},
-      {label:'Organik: %1.2', cls:'chip-orange'},
-      {label:'Hava: Serin', cls:'chip-blue'},
-      {label:'Toprak: Kuru', cls:'chip-green'},
-    ],
-    sensors: [
-      {icon:'⚗️',label:'Toprak pH',value:'5.8',pct:40,color:'#ff7043'},
-      {icon:'🌿',label:'Organik Madde',value:'%1.2',pct:24,color:'#ff7043'},
-      {icon:'🦠',label:'Mikrop Aktivitesi',value:'Düşük',pct:30,color:'#ffb300'},
-      {icon:'🌡️',label:'Toprak Sıcaklığı',value:'12°C',pct:40,color:'#42a5f5'},
-    ],
-    options: [
-      {emoji:'🪨',label:'Kireç + Kompost',desc:'pH düzeltme ve organik madde artışı.',correct:true},
-      {emoji:'💥',label:'Kimyasal Gübre Yığ',desc:'Gelecek sezon için bol kimyasal gübre at.',correct:false},
-      {emoji:'💧',label:'Tarlayı Bol Sula',desc:'Su ile pH kendiliğinden düzelir.',correct:false},
-      {emoji:'🌾',label:'Bir Şey Yapma',desc:'Toprak dinlensin, kendisi düzelir.',correct:false},
-    ],
-    correctIndex: 0,
-    effects: {
-      correct:   {health:+10, water:-5, fertilizer:-5, score:100, label:'Mükemmel toprak hazırlığı!'},
-      wrong_1:   {health:-5,  water:0,  fertilizer:-15,score:10,  label:'Toprak tuzlandı'},
-      wrong_2:   {health:-3,  water:-15,fertilizer:0,  score:20,  label:'pH değişmedi'},
-      wrong_3:   {health:0,   water:0,  fertilizer:0,  score:30,  label:'Kısmen doğru'},
-    },
-    explanation: {
-      correct:   '✅ Sürdürülebilir tarım! Kireç pH\'ı yükseltir (bazik etki), kompost organik maddeyi artırır ve toprak mikrobiomunu canlandırır. İki uygulamanın sinerjisi mükemmeldir.',
-      wrong_1:   '❌ Toprak zehirleme! pH 5.8 toprakta fazla kimyasal gübre besin tutamaz, birikir ve tuzlanmaya yol açar. Önce pH, sonra beslenme!',
-      wrong_2:   '❌ Yanlış! Su pH\'ı değiştirmez — en fazla geçici seyreltme yapar. Asidik toprak için kireç (kalsiyum karbonat) gereklidir.',
-      wrong_3:   '⚠️ Kısmen! Toprak dinlenmesi (nadas) faydalıdır ama asidik toprak kendi kendine iyileşmez. Aktif müdahale şarttır.',
-    },
-    lesson: 'Toprak pH\'ı tarımın "temel taşı"dır. pH 5.8\'de bitkiler besinlerin %40\'ını alamaz — gübre harcarsın ama bitki yiyemez! Kireç uygulaması ile pH\'ı 6.5\'e çıkarmak; tüm gübre, su ve tohum yatırımını 2-3 kat verimli hale getirir.',
-  },
-];
-
-// ═══════════════════════════════════════════════
-//  CROP ROW DECORATION
-// ═══════════════════════════════════════════════
-const crops = ['🌾','🌿','🌱','🌾','🌿'];
-function buildCropRow(){
-  const row = document.getElementById('cropRow');
-  for(let i=0;i<40;i++){
-    const h = 40 + Math.random()*60;
-    const plant = document.createElement('div');
-    plant.className = 'crop-plant';
-    const delay = Math.random()*3;
-    plant.innerHTML = `
-      <span class="crop-head" style="animation-delay:${delay}s">${crops[i%5]}</span>
+    // ═══════════════════════════════════════════════
+    //  CROP ROW DECORATION
+    // ═══════════════════════════════════════════════
+    const crops = ['🌾', '🌿', '🌱', '🌾', '🌿'];
+    function buildCropRow() {
+      const row = document.getElementById('cropRow');
+      for (let i = 0; i < 40; i++) {
+        const h = 40 + Math.random() * 60;
+        const plant = document.createElement('div');
+        plant.className = 'crop-plant';
+        const delay = Math.random() * 3;
+        plant.innerHTML = `
+      <span class="crop-head" style="animation-delay:${delay}s">${crops[i % 5]}</span>
       <div class="crop-stalk" style="height:${h}px;animation-delay:${delay}s"></div>
     `;
-    row.appendChild(plant);
-  }
-}
+        row.appendChild(plant);
+      }
+    }
 
-// ═══════════════════════════════════════════════
-//  FIELD GRID
-// ═══════════════════════════════════════════════
-const plants = ['🌾','🌾','🌿','🌾','🌾',
-                 '🌿','🌾','🌾','🌿','🌾',
-                 '🌾','🌿','🌾','🌾','🌿',
-                 '🌾','🌾','🌿','🌾','🌾',
-                 '🌿','🌾','🌾','🌿','🌾'];
+    // ═══════════════════════════════════════════════
+    //  FIELD GRID
+    // ═══════════════════════════════════════════════
+    const plants = ['🌾', '🌾', '🌿', '🌾', '🌾',
+      '🌿', '🌾', '🌾', '🌿', '🌾',
+      '🌾', '🌿', '🌾', '🌾', '🌿',
+      '🌾', '🌾', '🌿', '🌾', '🌾',
+      '🌿', '🌾', '🌾', '🌿', '🌾'];
 
-function buildFieldGrid(){
-  const grid = document.getElementById('fieldGrid');
-  grid.innerHTML='';
-  const labels=['A1','A2','A3','A4','A5',
-                 'B1','B2','B3','B4','B5',
-                 'C1','C2','C3','C4','C5',
-                 'D1','D2','D3','D4','D5',
-                 'E1','E2','E3','E4','E5'];
-  for(let i=0;i<25;i++){
-    const cell = document.createElement('div');
-    cell.className = 'field-cell optimal';
-    cell.id = `cell-${labels[i]}`;
-    cell.title = labels[i];
-    cell.textContent = plants[i];
-    grid.appendChild(cell);
-  }
-}
+    function buildFieldGrid() {
+      const grid = document.getElementById('fieldGrid');
+      grid.innerHTML = '';
+      const labels = ['A1', 'A2', 'A3', 'A4', 'A5',
+        'B1', 'B2', 'B3', 'B4', 'B5',
+        'C1', 'C2', 'C3', 'C4', 'C5',
+        'D1', 'D2', 'D3', 'D4', 'D5',
+        'E1', 'E2', 'E3', 'E4', 'E5'];
+      for (let i = 0; i < 25; i++) {
+        const cell = document.createElement('div');
+        cell.className = 'field-cell optimal';
+        cell.id = `cell-${labels[i]}`;
+        cell.title = labels[i];
+        cell.textContent = plants[i];
+        grid.appendChild(cell);
+      }
+    }
 
-function updateFieldHighlight(sc){
-  // Reset all
-  document.querySelectorAll('.field-cell').forEach(c=>c.className='field-cell optimal');
-  const chips = sc.chips;
-  // Just highlight 3 random cells as alert/warning
-  const alertCells = ['cell-D3','cell-D4','cell-E3'];
-  alertCells.forEach(id=>{
-    const el = document.getElementById(id);
-    if(el) el.className = 'field-cell alert';
-  });
-}
+    function updateFieldHighlight(sc) {
+      // Reset all
+      document.querySelectorAll('.field-cell').forEach(c => c.className = 'field-cell optimal');
+      // Use scenario-specific affected cells
+      const cells = sc.affectedCells || [];
+      cells.forEach(cellId => {
+        const el = document.getElementById('cell-' + cellId);
+        if (el) el.className = 'field-cell alert';
+      });
+    }
 
-// ═══════════════════════════════════════════════
-//  SENSOR PANEL
-// ═══════════════════════════════════════════════
-function updateSensorPanel(sc){
-  const panel = document.getElementById('sensorPanel');
-  panel.innerHTML = sc.sensors.map(s => `
+    // ═══════════════════════════════════════════════
+    //  SENSOR PANEL
+    // ═══════════════════════════════════════════════
+    function updateSensorPanel(sc) {
+      const panel = document.getElementById('sensorPanel');
+      panel.innerHTML = sc.sensors.map(s => `
     <div class="sensor-item">
       <div class="sensor-icon-wrap" style="background:${s.color}22">
         <span>${s.icon}</span>
@@ -1642,42 +2590,42 @@ function updateSensorPanel(sc){
       </div>
     </div>
   `).join('');
-}
+    }
 
-// ═══════════════════════════════════════════════
-//  HUD UPDATE
-// ═══════════════════════════════════════════════
-function updateHUD(){
-  document.getElementById('healthVal').textContent = Math.max(0,state.health);
-  document.getElementById('waterVal').textContent = Math.max(0,state.water)+'L';
-  document.getElementById('fertVal').textContent = Math.max(0,state.fertilizer)+'kg';
-  document.getElementById('scoreVal').textContent = state.score;
+    // ═══════════════════════════════════════════════
+    //  HUD UPDATE
+    // ═══════════════════════════════════════════════
+    function updateHUD() {
+      document.getElementById('healthVal').textContent = Math.max(0, state.health);
+      document.getElementById('waterVal').textContent = Math.max(0, state.water) + 'L';
+      document.getElementById('fertVal').textContent = Math.max(0, state.fertilizer) + 'kg';
+      document.getElementById('scoreVal').textContent = state.score;
 
-  const hp = Math.max(0, Math.min(100, state.health));
-  const bar = document.getElementById('healthBar');
-  bar.style.width = hp+'%';
-  bar.style.background = hp>60 ? '#66bb6a' : hp>30 ? '#ffb300' : '#ef5350';
+      const hp = Math.max(0, Math.min(100, state.health));
+      const bar = document.getElementById('healthBar');
+      bar.style.width = hp + '%';
+      bar.style.background = hp > 60 ? '#66bb6a' : hp > 30 ? '#ffb300' : '#ef5350';
 
-  const s = scenarios[state.currentScenario] || scenarios[0];
-  document.getElementById('seasonBadge').textContent = seasons[Math.min(s.season, seasons.length-1)];
-}
+      const s = scenarios[state.currentScenario] || scenarios[0];
+      document.getElementById('seasonBadge').textContent = seasons[Math.min(s.season, seasons.length - 1)];
+    }
 
-// ═══════════════════════════════════════════════
-//  RENDER SCENARIO
-// ═══════════════════════════════════════════════
-function renderScenario(){
-  const sc = scenarios[state.currentScenario];
-  const progress = ((state.currentScenario) / scenarios.length) * 100;
+    // ═══════════════════════════════════════════════
+    //  RENDER SCENARIO
+    // ═══════════════════════════════════════════════
+    function renderScenario() {
+      const sc = scenarios[state.currentScenario];
+      const progress = ((state.currentScenario) / scenarios.length) * 100;
 
-  updateFieldHighlight(sc);
-  updateSensorPanel(sc);
-  updateHUD();
+      updateFieldHighlight(sc);
+      updateSensorPanel(sc);
+      updateHUD();
 
-  const center = document.getElementById('centerPanel');
-  center.innerHTML = `
+      const center = document.getElementById('centerPanel');
+      center.innerHTML = `
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
       <span style="font-size:13px;color:rgba(255,255,255,0.7);font-family:'Syne',sans-serif;font-weight:600">
-        📋 Senaryo ${state.currentScenario+1} / ${scenarios.length}
+        📋 Senaryo ${state.currentScenario + 1} / ${scenarios.length}
       </span>
       <span style="font-size:13px;color:rgba(255,255,255,0.5)">
         Hasat: ${getHarvestLabel()}
@@ -1714,14 +2662,14 @@ function renderScenario(){
       </div>
 
       <div class="sensor-alert-strip">
-        ${sc.chips.map(c=>`<div class="sensor-chip ${c.cls}">${c.label}</div>`).join('')}
+        ${sc.chips.map(c => `<div class="sensor-chip ${c.cls}">${c.label}</div>`).join('')}
       </div>
 
       <div class="options-section">
         <div class="options-title">Sen Ne Yaparsın?</div>
         <div class="options-grid">
-          ${sc.options.map((opt,i)=>`
-            <button class="option-btn" data-index="${i}" data-letter="${String.fromCharCode(65+i)}" onclick="chooseOption(${i})">
+          ${sc.options.map((opt, i) => `
+            <button class="option-btn" data-index="${i}" data-letter="${String.fromCharCode(65 + i)}" onclick="chooseOption(${i})">
               <span class="option-emoji">${opt.emoji}</span>
               <div class="option-label">${opt.label}</div>
               <div class="option-desc">${opt.desc}</div>
@@ -1731,214 +2679,283 @@ function renderScenario(){
       </div>
     </div>
   `;
-}
-
-function getHarvestLabel(){
-  const h = state.health;
-  if(h>=80) return '🌾 Mükemmel';
-  if(h>=60) return '👍 İyi';
-  if(h>=40) return '⚠️ Orta';
-  return '💀 Zayıf';
-}
-
-// ═══════════════════════════════════════════════
-//  CHOOSE OPTION
-// ═══════════════════════════════════════════════
-function chooseOption(idx){
-  const sc = scenarios[state.currentScenario];
-  const isCorrect = sc.options[idx].correct;
-
-  // Disable all buttons
-  document.querySelectorAll('.option-btn').forEach((btn,i)=>{
-    btn.classList.add('disabled');
-    if(i===idx){
-      btn.classList.add(isCorrect ? 'selected-correct' : 'selected-wrong');
     }
-    if(sc.options[i].correct && !isCorrect){
-      btn.classList.add('correct-reveal');
+
+    function getHarvestLabel() {
+      const h = state.health;
+      if (h >= 80) return '🌾 Mükemmel';
+      if (h >= 60) return '👍 İyi';
+      if (h >= 40) return '⚠️ Orta';
+      return '💀 Zayıf';
     }
-  });
 
-  // Apply effects
-  let fx, explanation;
-  if(isCorrect){
-    fx = sc.effects.correct;
-    explanation = sc.explanation.correct;
-    state.correct++;
-  } else {
-    const wrongKey = ['wrong_1','wrong_2','wrong_3'];
-    const wi = idx > 0 ? idx - 1 : 0;
-    fx = sc.effects[wrongKey[Math.min(wi, 2)]] || sc.effects.wrong_1;
-    explanation = sc.explanation[`wrong_${idx}`] || sc.explanation.wrong_1;
-    state.wrong++;
-  }
+    // ═══════════════════════════════════════════════
+    //  CHOOSE OPTION
+    // ═══════════════════════════════════════════════
+    function chooseOption(idx) {
+      const sc = scenarios[state.currentScenario];
+      const isCorrect = sc.options[idx].correct;
 
-  state.health = Math.max(0, Math.min(100, state.health + (fx.health||0)));
-  state.water = Math.max(0, state.water + (fx.water||0));
-  state.fertilizer = Math.max(0, state.fertilizer + (fx.fertilizer||0));
-  state.score += (fx.score||0);
+      // Disable all buttons
+      document.querySelectorAll('.option-btn').forEach((btn, i) => {
+        btn.classList.add('disabled');
+        if (i === idx) {
+          btn.classList.add(isCorrect ? 'selected-correct' : 'selected-wrong');
+        }
+        if (sc.options[i].correct && !isCorrect) {
+          btn.classList.add('correct-reveal');
+        }
+      });
 
-  // Add to history
-  const dot = isCorrect ? '#66bb6a' : '#ef5350';
-  state.history.unshift({text: `Sen. ${state.currentScenario+1}: ${sc.options[idx].label} — ${isCorrect?'✅ Doğru':'❌ Yanlış'}`, dot});
-  updateHistoryLog();
+      // Apply effects
+      let fx, explanation;
+      if (isCorrect) {
+        fx = sc.effects.correct;
+        explanation = sc.explanation.correct;
+        state.correct++;
+      } else {
+        const wrongKey = ['wrong_1', 'wrong_2', 'wrong_3'];
+        const wi = idx > 0 ? idx - 1 : 0;
+        fx = sc.effects[wrongKey[Math.min(wi, 2)]] || sc.effects.wrong_1;
+        explanation = sc.explanation[`wrong_${idx}`] || sc.explanation.wrong_1;
+        state.wrong++;
+      }
 
-  // Show result
-  showResult(isCorrect, explanation, fx, sc.lesson);
-  updateHUD();
-}
+      state.health = Math.max(0, Math.min(100, state.health + (fx.health || 0)));
+      state.water = Math.max(0, state.water + (fx.water || 0));
+      state.fertilizer = Math.max(0, state.fertilizer + (fx.fertilizer || 0));
+      state.score += (fx.score || 0);
 
-function updateHistoryLog(){
-  const log = document.getElementById('historyLog');
-  log.innerHTML = state.history.slice(0,8).map(h=>`
+      // Add to history
+      const dot = isCorrect ? '#66bb6a' : '#ef5350';
+      state.history.unshift({ text: `Sen. ${state.currentScenario + 1}: ${sc.options[idx].label} — ${isCorrect ? '✅ Doğru' : '❌ Yanlış'}`, dot });
+      updateHistoryLog();
+
+      // Show result
+      showResult(isCorrect, explanation, fx, sc.lesson);
+      updateHUD();
+    }
+
+    function updateHistoryLog() {
+      const log = document.getElementById('historyLog');
+      log.innerHTML = state.history.slice(0, 8).map(h => `
     <div class="history-item">
       <div class="history-dot" style="background:${h.dot}"></div>
       <span>${h.text}</span>
     </div>
   `).join('');
-}
+    }
 
-// ═══════════════════════════════════════════════
-//  RESULT OVERLAY
-// ═══════════════════════════════════════════════
-function showResult(correct, explanation, fx, lesson){
-  document.getElementById('resultIcon').textContent = correct ? '🎉' : '😅';
-  document.getElementById('resultVerdict').className = 'result-verdict ' + (correct ? 'verdict-correct' : 'verdict-wrong');
-  document.getElementById('resultVerdict').textContent = correct ? '🌟 Harika Karar!' : '❌ Yanlış Karar!';
-  document.getElementById('resultExplanation').innerHTML = explanation;
+    // ═══════════════════════════════════════════════
+    //  RESULT OVERLAY
+    // ═══════════════════════════════════════════════
+    function showResult(correct, explanation, fx, lesson) {
+      document.getElementById('resultIcon').textContent = correct ? '🎉' : '😅';
+      document.getElementById('resultVerdict').className = 'result-verdict ' + (correct ? 'verdict-correct' : 'verdict-wrong');
+      document.getElementById('resultVerdict').textContent = correct ? '🌟 Harika Karar!' : '❌ Yanlış Karar!';
+      document.getElementById('resultExplanation').innerHTML = explanation;
 
-  // Effects
-  const effects = [];
-  if(fx.health > 0)  effects.push(`<div class="effect-chip effect-positive">🌿 Sağlık +${fx.health}</div>`);
-  if(fx.health < 0)  effects.push(`<div class="effect-chip effect-negative">💔 Sağlık ${fx.health}</div>`);
-  if(fx.water < 0)   effects.push(`<div class="effect-chip effect-neutral">💧 Su ${fx.water}L</div>`);
-  if(fx.fertilizer < 0) effects.push(`<div class="effect-chip effect-neutral">⚡ Gübre ${fx.fertilizer}kg</div>`);
-  if(fx.score > 0)   effects.push(`<div class="effect-chip effect-positive">🏆 +${fx.score} puan</div>`);
-  document.getElementById('resultEffect').innerHTML = effects.join('');
+      // Effects
+      const effects = [];
+      if (fx.health > 0) effects.push(`<div class="effect-chip effect-positive">🌿 Sağlık +${fx.health}</div>`);
+      if (fx.health < 0) effects.push(`<div class="effect-chip effect-negative">💔 Sağlık ${fx.health}</div>`);
+      if (fx.water < 0) effects.push(`<div class="effect-chip effect-neutral">💧 Su ${fx.water}L</div>`);
+      if (fx.fertilizer < 0) effects.push(`<div class="effect-chip effect-neutral">⚡ Gübre ${fx.fertilizer}kg</div>`);
+      if (fx.score > 0) effects.push(`<div class="effect-chip effect-positive">🏆 +${fx.score} puan</div>`);
+      document.getElementById('resultEffect').innerHTML = effects.join('');
 
-  document.getElementById('lessonText').textContent = lesson;
+      document.getElementById('lessonText').textContent = lesson;
 
-  const last = state.currentScenario >= scenarios.length - 1;
-  document.getElementById('btnNext').textContent = last ? '🌾 Hasatı Gör!' : 'Sonraki Senaryo →';
+      const last = state.currentScenario >= scenarios.length - 1;
+      document.getElementById('btnNext').textContent = last ? '🌾 Hasatı Gör!' : 'Sonraki Senaryo →';
 
-  const overlay = document.getElementById('resultOverlay');
-  overlay.classList.add('show');
-}
+      const overlay = document.getElementById('resultOverlay');
+      overlay.classList.add('show');
+    }
 
-function nextScenario(){
-  document.getElementById('resultOverlay').classList.remove('show');
-  state.currentScenario++;
-  if(state.currentScenario >= scenarios.length){
-    showEndScreen();
-  } else {
-    renderScenario();
-  }
-}
+    function nextScenario() {
+      document.getElementById('resultOverlay').classList.remove('show');
+      state.currentScenario++;
+      if (state.currentScenario >= scenarios.length) {
+        showEndScreen();
+      } else {
+        renderScenario();
+      }
+    }
 
-// ═══════════════════════════════════════════════
-//  END SCREEN
-// ═══════════════════════════════════════════════
-function showEndScreen(){
-  showScreen('endscreen');
+    // ═══════════════════════════════════════════════
+    //  END SCREEN
+    // ═══════════════════════════════════════════════
+    function showEndScreen() {
+      showScreen('endscreen');
 
-  const score = state.score;
-  const pct = Math.round((state.correct / scenarios.length) * 100);
+      const score = state.score;
+      const maxScore = scenarios.length * 100;
+      const pct = Math.round((score / maxScore) * 100);
+      const isSuccess = pct >= 80;
 
-  document.getElementById('endScore').textContent = score;
-  document.getElementById('endCorrect').textContent = state.correct;
-  document.getElementById('endWrong').textContent = state.wrong;
-  document.getElementById('endHealth').textContent = Math.max(0,state.health);
+      const card = document.getElementById('endgameCard');
+      const overlay = document.getElementById('endgameOverlay');
 
-  let grade, trophy, title, subtitle;
-  if(score >= 700){
-    grade = '🏅 Uzman Tarla Yöneticisi — Muhteşem performans!';
-    trophy = '🥇'; title = 'Efsane Hasat!'; subtitle = 'Bu sezon rekor kırdın! Tarla yönetiminde gerçek bir uzman oldun.';
-    document.getElementById('gradeBand').className = 'grade-band grade-a';
-  } else if(score >= 500){
-    grade = '👍 Deneyimli Çiftçi — Çok iyi gidiyorsun!';
-    trophy = '🥈'; title = 'Başarılı Hasat!'; subtitle = 'Çok iyi kararlar aldın. Birkaç noktayı geliştirirsen mükemmel olacaksın!';
-    document.getElementById('gradeBand').className = 'grade-band grade-b';
-  } else if(score >= 300){
-    grade = '📚 Öğrenci Çiftçi — Öğrenmeye devam et!';
-    trophy = '🥉'; title = 'Gelişmekte Olan Hasat'; subtitle = 'Bazı kritik kararları kaçırdın. Tekrar dene ve notlarına bak!';
-    document.getElementById('gradeBand').className = 'grade-band grade-c';
-  } else {
-    grade = '🌱 Yeni Başlayan — Her uzman böyle başladı!';
-    trophy = '📚'; title = 'İlk Sezon Deneyimi'; subtitle = 'Endişelenme! Her yanlış karar seni daha iyi bir çiftçi yapıyor. Tekrar dene!';
-    document.getElementById('gradeBand').className = 'grade-band grade-d';
-  }
+      // Set card style
+      card.className = 'endgame-card ' + (isSuccess ? 'celebration' : 'tryagain');
 
-  document.getElementById('endTrophy').textContent = trophy;
-  document.getElementById('endTitle').textContent = title;
-  document.getElementById('endSubtitle').textContent = subtitle;
-  document.getElementById('gradeBand').textContent = grade;
-}
+      // Emoji & Title
+      document.getElementById('endgameEmoji').textContent = isSuccess ? '🎉' : '💪';
+      const titleEl = document.getElementById('endgameTitle');
+      titleEl.textContent = isSuccess ? 'Tebrikler! Başardın!' : 'Biraz Daha Çalışmalısın!';
+      titleEl.className = 'endgame-title ' + (isSuccess ? 'success' : 'fail');
 
-// ═══════════════════════════════════════════════
-//  SCREEN MANAGEMENT
-// ═══════════════════════════════════════════════
-function showScreen(id){
-  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
-  document.getElementById(id).classList.add('active');
-}
+      document.getElementById('endgameSubtitle').textContent = isSuccess
+        ? 'Bu sezon tarlayı harika yönettin. İşte hak ettiğin ödül!'
+        : 'Bazı kararlar yanlış gitti ama sorun değil. Her deneme seni güçlendirir!';
 
-function startGame(){
-  state = { health:100, water:80, fertilizer:50, score:0, correct:0, wrong:0, currentScenario:0, history:[] };
-  showScreen('game');
-  buildFieldGrid();
-  updateHistoryLog();
-  renderScenario();
-}
+      // Percentage
+      const pctEl = document.getElementById('endgamePct');
+      pctEl.textContent = '%' + pct;
+      pctEl.className = 'score-percentage ' + (isSuccess ? 'success' : 'fail');
+      document.getElementById('endgamePctLabel').textContent = score + ' / ' + maxScore + ' puan';
 
-function restartGame(){
-  showScreen('intro');
-  setTimeout(()=>{
-    document.getElementById('historyLog').innerHTML=`<div class="history-item"><div class="history-dot" style="background:#90a4ae"></div><span>Simülasyon başladı...</span></div>`;
-  },100);
-}
+      // Stats
+      document.getElementById('endgameStats').innerHTML = `
+        <div class="endgame-stat">
+          <div class="endgame-stat-icon">✅</div>
+          <div class="endgame-stat-val">${state.correct}</div>
+          <div class="endgame-stat-lbl">Doğru Karar</div>
+        </div>
+        <div class="endgame-stat">
+          <div class="endgame-stat-icon">❌</div>
+          <div class="endgame-stat-val">${state.wrong}</div>
+          <div class="endgame-stat-lbl">Yanlış Karar</div>
+        </div>
+        <div class="endgame-stat">
+          <div class="endgame-stat-icon">🌾</div>
+          <div class="endgame-stat-val">${Math.max(0, state.health)}</div>
+          <div class="endgame-stat-lbl">Final Sağlık</div>
+        </div>
+      `;
 
-// Toast helper
-function showToast(msg){
-  const t = document.getElementById('toast');
-  t.textContent = msg;
-  t.classList.add('show');
-  setTimeout(()=>t.classList.remove('show'), 2500);
-}
+      // Password or try-again
+      if (isSuccess) {
+        document.getElementById('endgamePasswordArea').innerHTML = `
+          <div class="password-box">
+            <div class="password-label">🔑 Oyun Şifresi</div>
+            <div class="password-value">tobb</div>
+          </div>
+        `;
+        document.getElementById('endgameMessageArea').innerHTML = '';
+        const btn = document.getElementById('endgameBtn');
+        btn.textContent = '🌾 Ana Sayfaya Dön';
+        btn.className = 'btn-endgame green';
 
-// ═══════════════════════════════════════════════
-//  FULLSCREEN TOGGLE
-// ═══════════════════════════════════════════════
-function toggleFullscreen(){
-  const btn = document.getElementById('btnFullscreen');
-  if(!document.fullscreenElement){
-    document.documentElement.requestFullscreen().then(()=>{
-      btn.textContent = '⊡';
-      btn.title = 'Küçült';
-    }).catch(()=>{});
-  } else {
-    document.exitFullscreen().then(()=>{
-      btn.textContent = '⛶';
-      btn.title = 'Tam Ekran';
-    }).catch(()=>{});
-  }
-}
+        // Launch confetti
+        launchConfetti();
+      } else {
+        document.getElementById('endgamePasswordArea').innerHTML = '';
+        document.getElementById('endgameMessageArea').innerHTML = `
+          <div class="tryagain-message">
+            <p>😊 Başarılı olmak için <strong>en az %80</strong> puan alman gerekiyor. Senaryoları tekrar gözden geçir,
+            öğrenme notlarına dikkat et ve bir kez daha dene! Her deneme seni daha iyi bir tarla yöneticisi yapacak.</p>
+          </div>
+        `;
+        const btn = document.getElementById('endgameBtn');
+        btn.textContent = '🔄 Tekrar Dene';
+        btn.className = 'btn-endgame orange';
+      }
 
-document.addEventListener('fullscreenchange', ()=>{
-  const btn = document.getElementById('btnFullscreen');
-  if(!btn) return;
-  if(document.fullscreenElement){
-    btn.textContent = '⊡';
-    btn.title = 'Küçült';
-  } else {
-    btn.textContent = '⛶';
-    btn.title = 'Tam Ekran';
-  }
-});
+      // Show overlay
+      setTimeout(() => overlay.classList.add('show'), 300);
+    }
 
-// ═══════════════════════════════════════════════
-//  INIT
-// ═══════════════════════════════════════════════
-buildCropRow();
-</script>
+    function launchConfetti() {
+      const container = document.getElementById('confettiContainer');
+      container.innerHTML = '';
+      const colors = ['#66bb6a', '#42a5f5', '#ff7043', '#ab47bc', '#ffca28', '#26c6da', '#ef5350', '#8bc34a'];
+      for (let i = 0; i < 60; i++) {
+        const piece = document.createElement('div');
+        piece.className = 'confetti-piece';
+        piece.style.left = Math.random() * 100 + '%';
+        piece.style.background = colors[Math.floor(Math.random() * colors.length)];
+        piece.style.animationDuration = (2 + Math.random() * 3) + 's';
+        piece.style.animationDelay = (Math.random() * 2) + 's';
+        piece.style.width = (6 + Math.random() * 8) + 'px';
+        piece.style.height = (6 + Math.random() * 8) + 'px';
+        piece.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
+        container.appendChild(piece);
+      }
+      // Clean up after 6 seconds
+      setTimeout(() => container.innerHTML = '', 6000);
+    }
+
+    // ═══════════════════════════════════════════════
+    //  SCREEN MANAGEMENT
+    // ═══════════════════════════════════════════════
+    function showScreen(id) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+    }
+
+    function startGame() {
+      state = { health: 100, water: 80, fertilizer: 50, score: 0, correct: 0, wrong: 0, currentScenario: 0, history: [] };
+      showScreen('game');
+      buildFieldGrid();
+      updateHistoryLog();
+      renderScenario();
+    }
+
+    function restartGame() {
+      // Close endgame overlay
+      document.getElementById('endgameOverlay').classList.remove('show');
+      document.getElementById('confettiContainer').innerHTML = '';
+      showScreen('intro');
+      setTimeout(() => {
+        document.getElementById('historyLog').innerHTML = `<div class="history-item"><div class="history-dot" style="background:#90a4ae"></div><span>Simülasyon başladı...</span></div>`;
+      }, 100);
+    }
+
+    // Toast helper
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2500);
+    }
+
+    // ═══════════════════════════════════════════════
+    //  FULLSCREEN TOGGLE
+    // ═══════════════════════════════════════════════
+    function toggleFullscreen() {
+      const btn = document.getElementById('btnFullscreen');
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().then(() => {
+          btn.textContent = '⊡';
+          btn.title = 'Küçült';
+        }).catch(() => { });
+      } else {
+        document.exitFullscreen().then(() => {
+          btn.textContent = '⛶';
+          btn.title = 'Tam Ekran';
+        }).catch(() => { });
+      }
+    }
+
+    document.addEventListener('fullscreenchange', () => {
+      const btn = document.getElementById('btnFullscreen');
+      if (!btn) return;
+      if (document.fullscreenElement) {
+        btn.textContent = '⊡';
+        btn.title = 'Küçült';
+      } else {
+        btn.textContent = '⛶';
+        btn.title = 'Tam Ekran';
+      }
+    });
+
+    // ═══════════════════════════════════════════════
+    //  INIT
+    // ═══════════════════════════════════════════════
+    buildCropRow();
+  </script>
 </body>
+
 </html>
